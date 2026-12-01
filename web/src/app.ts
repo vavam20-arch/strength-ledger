@@ -43,13 +43,14 @@ async function render(): Promise<void> {
     }
     const r = route();
     for (const a of tabs.querySelectorAll('a')) a.setAttribute('aria-current', String(a.dataset['tab'] === (r.name === 'workout' ? 'train' : r.name)));
+    main.dataset['view'] = r.name;
     if (r.name === 'workout') await renderWorkout(main, r.id!);
     else if (r.name === 'history') await renderHistory(main);
     else if (r.name === 'body') await renderBody(main);
     else if (r.name === 'more') await renderMore(main);
     else await renderTrain(main);
   } catch (e) {
-    fill(main, h('div', { class: 'card' }, h('h2', null, 'Something went wrong'), h('p', null, (e as Error).message), h('p', { class: 'note' }, 'Your saved data is not affected. Try again, or reload the app.')));
+    fill(main, h('div', { class: 'card' }, h('h2', null, 'This screen didn’t load'), h('p', null, (e as Error).message), h('p', { class: 'note' }, 'Your saved data is not affected. Try again, or reload the app.')));
     console.error(e);
   } finally {
     rendering = false;
@@ -62,7 +63,7 @@ async function render(): Promise<void> {
 
 function showSync(s: SyncStatus): void {
   const label =
-    s.state === 'synced' ? 'Synced' : s.state === 'syncing' ? (s.pending ? `Syncing ${s.pending}` : 'Syncing') : s.state === 'offline' ? (s.pending ? `Offline · ${s.pending} saved here` : 'Offline · saved here') : s.state === 'error' ? 'Sync problem' : 'Sync off';
+    s.state === 'synced' ? 'Synced' : s.state === 'syncing' ? (s.pending ? `Syncing ${s.pending}` : 'Syncing') : s.state === 'offline' ? (s.pending ? `Offline, ${s.pending} saved here` : 'Offline, saved here') : s.state === 'error' ? 'Sync problem' : 'Sync off';
   pill.className = `pill ${s.state}`;
   pill.textContent = label;
   pill.setAttribute('aria-label', `Sync status: ${label}`);

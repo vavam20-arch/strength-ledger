@@ -40,8 +40,8 @@ test('each program puts the most weekly sets on back, delts and chest (the prior
     assert.ok(back >= 8 && delts >= 8 && chest >= 8, `${p.name}: back ${back}, delts ${delts}, chest ${chest}`);
     assert.ok(back >= (w['Quads'] ?? 0), `${p.name}: back at least as much as quads`);
   }
-  assert.equal(weekShape(UPPER_LOWER), '4 workouts + 2 optional · about 15 sets each');
-  assert.match(weekShape(FULL_BODY), /^3 workouts · about 1[34] sets each$/);
+  assert.equal(weekShape(UPPER_LOWER), '4 workouts + 2 optional, about 15 sets each');
+  assert.match(weekShape(FULL_BODY), /^3 workouts, about 1[34] sets each$/);
 });
 
 test('deload: same exercises, about 60% of the sets, no optional days, its own keys', () => {

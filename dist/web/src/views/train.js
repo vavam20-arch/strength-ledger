@@ -22,81 +22,94 @@ export async function renderTrain(root             )                {
   const cardio = await cardioThisWeek();
 
   const wp = weekProgress(items, week);
-  const left = daysLeft === 0 ? 'last day, ends tonight' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
   const pace = wp.left === 0
     ? 'Every planned set is done. Nice week.'
     : wp.daysLeft === 1
       ? `${wp.left} sets left to finish tonight.`
       : `${wp.left} sets left: about ${wp.perDay} a day through Sunday (one workout is ${Math.min(...sizes) === Math.max(...sizes) ? Math.min(...sizes) : `${Math.min(...sizes)}–${Math.max(...sizes)}`}).`;
+  const hero = sugg
+    ? h('a', {
+        class: 'hero-card t-next',
+        'data-plate': plateOf(sugg.template.key),
+        href: sugg.session ? `#w/${sugg.session.id}` : `#start/${sugg.template.key}`,
+        'aria-label': `${sugg.status === 'in-progress' ? 'Continue' : 'Start'} ${sugg.template.name}`,
+      },
+        plateEdge(sugg.planned ? sugg.done / sugg.planned : 0, sugg.status === 'done'),
+        h('span', { class: 'hero-kicker' }, sugg.status === 'in-progress' ? 'Pick up where you left off' : 'Up next'),
+        h('span', { class: 'hero-title' }, sugg.template.name),
+        h('span', { class: 'hero-sub' }, `${sugg.template.focus}, ${sugg.planned} sets${sugg.done ? `, ${sugg.done} done` : ''}`),
+        h('span', { class: 'hero-go', 'aria-hidden': 'true' }, sugg.status === 'in-progress' ? 'Continue' : 'Start'))
+    : h('div', { class: 'card done-card t-next' }, h('strong', null, `All ${items.length} workouts are done this week.`), h('p', { class: 'muted' }, 'Use the rest of the week for cardio, core or recovery.'));
+
   fill(root,
     h('header', { class: 'page-head train-head' },
-      h('a', { class: 'program-line', href: '#more' }, programLine(plan)),
+      h('a', { class: 'program-line', href: '#more' }, programLine(plan).flatMap((t, i) => (i ? [' ', h('span', null, t)] : [h('span', null, t)]))),
       h('div', { class: 'week-title' },
         h('h1', null, `Week of ${shortDate(week)}`),
-        h('p', { class: 'week-pct', 'aria-label': `${wp.pct}% of this week's sets done` }, `${wp.pct}`, h('span', null, '%'))),
-      barbell(items),
-      h('div', { class: 'week-meter', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(wp.planned), 'aria-valuenow': String(wp.done), 'aria-label': 'Sets done this week' },
-        h('span', { style: `width:${wp.pct}%` })),
-      h('p', { class: 'week-line' },
-        h('span', { class: 'ws' }, h('strong', null, `${wp.done}`), ` of ${wp.planned} sets`),
-        h('span', { class: 'ws' }, h('strong', null, `${doneCount}`), ` of ${items.length} workouts`),
-        h('span', { class: 'ws' }, daysLeft === 0 ? h('strong', null, 'Last') : h('strong', null, `${daysLeft}`), daysLeft === 0 ? ' day, ends tonight' : ` day${daysLeft === 1 ? '' : 's'} left`)),
-      h('p', { class: `week-pace${wp.left && wp.perDay > Math.max(...sizes) ? ' hard' : ''}` }, pace)),
-    blockNotice(plan),
-    sugg
-      ? h('a', {
-          class: 'hero-card',
-          'data-plate': plateOf(sugg.template.key),
-          href: sugg.session ? `#w/${sugg.session.id}` : `#start/${sugg.template.key}`,
-        },
-          h('span', { class: 'hero-kicker' }, sugg.status === 'in-progress' ? 'Pick up where you left off' : 'Up next'),
-          h('span', { class: 'hero-title' }, sugg.template.name),
-          h('span', { class: 'hero-sub' }, `${sugg.template.focus} · ${sugg.planned} sets${sugg.done ? `, ${sugg.done} done` : ''}`),
-          h('span', { class: 'hero-go', 'aria-hidden': 'true' }, sugg.status === 'in-progress' ? 'Continue' : 'Start'))
-      : h('div', { class: 'card done-card' }, h('strong', null, `All ${items.length} workouts are done this week.`), h('p', { class: 'muted' }, 'Use the rest of the week for cardio, core or recovery.')),
-    weighedToday ? null : weighInCard(todayIso),
-    h('h2', { class: 'section-title' }, 'This week'),
-    h('ul', { class: 'week-list' }, items.map((i) => weekRow(i, i.template.key === suggestion))),
-    optional.length
-      ? [
-          h('h2', { class: 'section-title' }, 'Optional this week'),
-          h('p', { class: 'note' }, 'Extra pump days for when you have the energy. They don’t count toward the week.'),
-          h('ul', { class: 'week-list' }, optional.map((i) => weekRow(i, i.template.key === suggestion))),
-        ]
-      : null,
-    h('h2', { class: 'section-title' }, 'Cardio'),
-    h('div', { class: 'card cardio-card', 'data-plate': 'cardio' },
-      h('div', { class: 'wr-main' },
-        h('strong', null, cardio.count ? `${cardio.count} session${cardio.count === 1 ? '' : 's'}, ${cardio.minutes} min this week` : 'No cardio logged this week'),
-        h('span', { class: 'muted' }, 'Incline walk, stair climber, bike and more')),
-      h('button', { type: 'button', class: 'btn primary small', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio')),
-    legacyOpen.length
-      ? [
-          h('h2', { class: 'section-title' }, 'Open from your previous plan'),
-          h('ul', { class: 'week-list' },
-            legacyOpen.map((s) =>
-              h('li', null, h('a', { class: 'week-row', 'data-plate': 'steel', href: `#w/${s.id}` }, h('span', { class: 'wr-main' }, h('strong', { class: 'wr-name' }, workoutName(s.template)), h('span', { class: 'muted' }, `Started ${shortDate(s.date)}. Finish it here.`)), h('span', { class: 'chip warn' }, 'Open'))))),
-        ]
-      : null,
+        h('p', { class: 'week-pct', 'aria-label': `${wp.pct}% of this week's sets done` }, `${wp.pct}`, h('span', null, '%')))),
+    // Phone: one column in priority order. Mac: the work on the left, the week's status on the right.
+    h('div', { class: 'cols train' },
+      h('div', { class: 'col' },
+        hero,
+        h('section', { class: 't-list', 'aria-labelledby': 'week-list-title' },
+          h('h2', { class: 'section-title', id: 'week-list-title' }, 'This week'),
+          h('ul', { class: 'week-list' }, items.map((i) => weekRow(i, i.template.key === suggestion)))),
+        optional.length
+          ? h('section', { class: 't-optional stack' },
+              h('h2', { class: 'section-title' }, 'Optional this week'),
+              h('p', { class: 'note' }, 'Extra pump days for when you have the energy. They don’t count toward the week.'),
+              h('ul', { class: 'week-list' }, optional.map((i) => weekRow(i, i.template.key === suggestion))))
+          : null,
+        legacyOpen.length
+          ? h('section', { class: 't-legacy' },
+              h('h2', { class: 'section-title' }, 'Open from your previous plan'),
+              h('ul', { class: 'week-list' },
+                legacyOpen.map((s) =>
+                  h('li', null, h('a', { class: 'week-row', 'data-plate': 'steel', href: `#w/${s.id}` }, plateEdge(0.5, false), h('span', { class: 'wr-main' }, h('strong', { class: 'wr-name' }, workoutName(s.template)), h('span', { class: 'muted' }, `Started ${shortDate(s.date)}. Finish it here.`)), h('span', { class: 'chip warn' }, 'Open'))))))
+          : null),
+      h('div', { class: 'col' },
+        h('section', { class: 'week-block t-week', 'aria-label': 'Week progress' },
+          barbell(items),
+          h('p', { class: 'week-line' },
+            h('span', { class: 'ws' }, h('strong', null, `${wp.done}`), ` of ${wp.planned} sets`),
+            h('span', { class: 'ws' }, h('strong', null, `${doneCount}`), ` of ${items.length} workouts`),
+            h('span', { class: 'ws' }, daysLeft === 0 ? h('strong', null, 'Last') : h('strong', null, `${daysLeft}`), daysLeft === 0 ? ' day, ends tonight' : ` day${daysLeft === 1 ? '' : 's'} left`)),
+          h('p', { class: `week-pace${wp.left && wp.perDay > Math.max(...sizes) ? ' hard' : ''}` }, pace)),
+        blockNotice(plan),
+        weighedToday ? null : weighInCard(todayIso),
+        h('section', { class: 't-cardio', 'aria-labelledby': 'cardio-title' },
+          h('h2', { class: 'section-title', id: 'cardio-title' }, 'Cardio'),
+          h('div', { class: 'cardio-card', 'data-plate': 'cardio' },
+            plateEdge(cardio.count ? 1 : 0, cardio.count > 0),
+            h('div', { class: 'wr-main' },
+              h('strong', null, cardio.count ? `${cardio.count} session${cardio.count === 1 ? '' : 's'}, ${cardio.minutes} min this week` : 'No cardio logged this week'),
+              h('span', { class: 'muted' }, 'Incline walk, stair climber, bike and more')),
+            h('button', { type: 'button', class: 'btn primary small', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio'))))),
   );
+}
+
+/** A bumper plate seen edge-on: empty, filling from the bottom, or full. */
+export function plateEdge(frac        , full         )              {
+  const pct = Math.round(Math.max(0, Math.min(1, frac)) * 100);
+  return h('span', { class: `plate-edge${full ? ' full' : ''}`, style: `--fill:${full ? 100 : pct}%`, 'aria-hidden': 'true' });
 }
 
 const blockName = (b       )         => (b.programId === DELOAD_ID ? 'Deload week' : programById(b.programId)?.name ?? b.programId);
 
-function programLine(plan          )         {
-  if (plan.program.id === DELOAD_ID) return 'Deload week · lighter on purpose';
-  return plan.overrun ? `${plan.program.name} · block finished` : `${plan.program.name} · week ${plan.week} of ${plan.block.weeks}`;
+function programLine(plan          )           {
+  if (plan.program.id === DELOAD_ID) return ['Deload week,', 'lighter on purpose'];
+  return plan.overrun ? [`${plan.program.name},`, 'block finished'] : [`${plan.program.name},`, `week ${plan.week} of ${plan.block.weeks}`];
 }
 
 /** In a block's last week, say what comes next; once it has run out, ask what's next. */
 function blockNotice(plan          )                     {
   if (plan.overrun) {
-    return h('a', { class: 'card block-note', href: '#more' },
+    return h('a', { class: 'block-note t-note', href: '#more' },
       h('strong', null, `Your ${plan.program.name} block is done.`),
       h('span', { class: 'muted' }, 'You can keep going with it, or choose the next program in More.'));
   }
   if (plan.week === plan.block.weeks && plan.next) {
-    return h('a', { class: 'card block-note', href: '#more' },
+    return h('a', { class: 'block-note t-note', href: '#more' },
       h('strong', null, `Last week of this block. Next up: ${blockName(plan.next)}.`),
       h('span', { class: 'muted' }, `Starts Monday ${shortDate(plan.next.start)}. Change it in More.`));
   }
@@ -157,10 +170,10 @@ function weekRow(i          , suggested         )                {
       : suggested ? h('span', { class: 'wr-status next' }, 'Next') : null;
   return h('li', null,
     h('a', { class: `week-row${i.status === 'done' ? ' is-done' : i.status === 'in-progress' ? ' is-progress' : ''}`, 'data-plate': plateOf(i.template.key), href: i.session ? `#w/${i.session.id}` : `#start/${i.template.key}` },
+      plateEdge(pct / 100, i.status === 'done'),
       h('span', { class: 'wr-main' },
         h('strong', { class: 'wr-name' }, i.template.name),
-        h('span', { class: 'muted' }, `${i.template.focus} · ${i.planned} sets`),
-        h('span', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${pct}%` }))),
+        h('span', { class: 'muted' }, `${i.template.focus}, ${i.planned} sets`)),
       status));
 }
 
@@ -169,7 +182,7 @@ function weighInCard(date        )              {
   const form = h(
     'form',
     {
-      class: 'card weigh',
+      class: 'weigh stack t-weigh',
       onsubmit: async (e       ) => {
         e.preventDefault();
         const v = Number(input.value.replace(',', '.'));

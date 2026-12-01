@@ -1,0 +1,64 @@
+# Strength Ledger: design direction (Vko pass, Dec 2026)
+
+## 1. Brief
+- **Purpose:** tell you exactly what to lift next and record it in two taps; then show whether you're getting stronger.
+- **Audience:** one experienced lifter coaching himself, training 7 days a week. iPhone in one hand between sets (sweaty thumb, glare or a dim gym, often dark mode, often catching up late). Mac at a desk, weekly, to review trends and change programs.
+- **Vernacular:** the paper training log (Set | Weight | Reps columns, ticks, a double rule under each lift), stamped plate numerals, bar math ("45 + 25 a side"), competition bumper-plate colours, rep shorthand "3 × 6–10", the gym clock readout.
+- **Workflows:** (1) Train → today's workout → read target → tick each set → finish. (2) Catch-up logging on an earlier date. (3) Morning weigh-in. (4) On the Mac: strength by muscle, history, change program.
+- **Density:** logging is comfortable (48 px targets, one exercise at a time); lists are standard; Mac review is standard and wider.
+- **Accessibility beyond AA:** glare and dim light (high contrast, big numerals), sweaty one-thumb use (48 px targets, nothing precise), colour never alone (plates always carry a name).
+- **Personality:** exact, steady, strong. **Never:** gamified or cheerleading.
+
+## 2. Direction
+```
+Archetype: training logbook with stamped readouts; companion app on phone, review workspace on Mac
+Density: comfortable for logging, standard elsewhere
+Type: system UI (SF Pro) for all text and headings; titles 22–28 px semibold, not display.
+      Big Shoulders (condensed, signage) only for stamped readouts: targets, week %, stats, workout plate names.
+      Entered numbers (steppers) in SF Pro tabular — Big Shoulders has no tabular figures.
+Color: Ink #12161B, Ground #F4F5F6, Sheet #FFFFFF, Rule #DCDFE3, Fill #E8EBEE
+       Plates (identity only): Push #D22B3F, Pull #1F62D6, Legs #E8A900, Cardio #138150
+       Status: Good #157A47, Warn #9A5F05, Bad #BE3328. Focus ring: Pull blue.
+       Dark: Ground #0D1013, Sheet #161A1F, Raised #1D2228, Ink #ECEFF2, Rule #272D34
+Shape: one plane with ruled rows (hairline rules group rows; a 2 px ink "total rule" opens each lift).
+       Raised white only for what you act on now: Up next, weigh-in, sheets.
+       Radius 6 tags / 10 controls / 14 blocks / 20 sheets; check buttons round.
+Motion: functional 120 / 200 / 280 ms, ease-out in; ticking a set is the one felt moment (check fills, row settles).
+Signature: the week loads onto a barbell, one plate per workout in its colour; inside a workout every
+           target is a stamped plate number with the bar math under it ("45 + 25 each side").
+```
+
+## Genericness check (what changed and why)
+- Card kit (every block a white rounded card on grey) → one ruled plane; raised surface only for the current action. Swap test: the old layout fit any app.
+- Display face on every heading (posterish, marketing scale) → headings in UI type at app sizes; the display face is reserved for numbers, so numbers lead.
+- Pills on every attribute (Priority, Repeat after a break, Deload, Next, Open) → quiet text tags with a small tone mark; only status that needs attention is coloured.
+- Middle-dot meta strings ("Chest · 14 sets") and "›" suffixes → plain phrases and commas.
+- Blue gradient hero with decorative rings → a raised Up next row stamped with the plate colour and one clear Start/Continue action.
+- Mac squeezed to a 680 px phone column with a phone tab bar → left rail and a two-column review layout.
+- Logo test: ruled set rows, stamped numerals, bar math and plate colours read as a lifting log without the name.
+
+## 3. IA
+- Navigation: bottom tab bar on phone (4 peers, thumb reach); left rail on Mac ≥ 1024 px. Workout is a drill-in from Train.
+- Train (primary = start today's workout): Up next → week (barbell, sets/workouts/days, pace) → week list → cardio → open sessions. Mac: Up next + week list left, barbell/stats/cardio/weigh-in right.
+- Workout (primary = tick the next set): header (back, name, focus, progress, logging date) → knee check (legs) → exercises as ledger sections → add exercise → finish.
+- History: month calendar + selected day. Mac: side by side.
+- Body: weigh-in + trend → strength by muscle (2 columns on Mac).
+- More: program, appearance, sync, import, backups.
+
+```
+Phone, Workout                     Mac, Train
+┌─────────────────────────┐        ┌────────┬──────────────────────────────────────┐
+│ ‹ Week                  │        │ Ledger │ Push/Pull/Legs ×2, week 4 of 4       │
+│ Pull A                  │        │        │ Week of Nov 16                  22%  │
+│ Back width              │        │ Train  ├───────────────────┬──────────────────┤
+│ 4/13 this workout   22% │        │ Hist.  │ UP NEXT  Pull A   │  [barbell]       │
+├═════════════════════════┤        │ Body   │ ───────────────── │  18 of 83 sets   │
+│ Lat Pulldown   ▶ ↑ ↓ ⇄  │        │ More   │ Push A      Done  │  pace line       │
+│ 3 sets of 6–10          │        │        │ Pull A      4/13  │  Cardio          │
+│ TARGET 185 lb × 8       │        │        │ Legs A            │  Weigh-in        │
+│ ─────────────────────── │        │        │ …                 │                  │
+│ 1   − 185 +  − 8 +  (✓) │        └────────┴───────────────────┴──────────────────┘
+│ 2   − 185 +  − 8 +  (✓) │
+└─────────────────────────┘
+```
+States: loading text, empty (no workouts left this week, no cardio, no history for a day), error card with recovery, offline (sync pill), long names wrap.

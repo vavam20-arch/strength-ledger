@@ -3,7 +3,7 @@
 // Needs the private exports in data/private/ (never committed).
 
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { startServer } from './serve.ts';
 
 const require = createRequire(import.meta.url);
@@ -21,7 +21,9 @@ p.on('pageerror', (e) => errors.push(e.message));
 await p.clock.setFixedTime(new Date('2026-11-19T18:30:00-05:00'));
 await p.goto(srv.url + '/#more');
 await p.waitForSelector('h1');
-await p.getByLabel('Choose export files').setInputFiles(['data/private/FitBod workouts history.xlsx', 'data/private/fit-build-log-2026-10-27.json']);
+// Whichever private exports are present (the Fitbod workbook may be missing in a fresh workspace).
+const exportsPresent = ['data/private/FitBod workouts history.xlsx', 'data/private/fit-build-log-2026-10-27.json'].filter((f) => existsSync(f));
+await p.getByLabel('Choose export files').setInputFiles(exportsPresent);
 await p.getByText(/fit-build-log-2026-10-27\.json: [\d,]+ new records/).waitFor({ timeout: 180_000 });
 
 // A believable mid-week state: weigh-ins, Push A done, Pull A part-way, one cardio session.
@@ -35,7 +37,11 @@ await p.evaluate(async () => {
 });
 await p.goto(srv.url + '/#start/push-a');
 await p.waitForSelector('.slot');
-for (const b of await p.getByRole('button', { name: 'Done as planned' }).all()) await b.click();
+// Each tap re-renders the workout, so take the first remaining button each time.
+for (let n = 0; n < 12 && (await p.getByRole('button', { name: 'Done as planned' }).count()); n++) {
+  await p.getByRole('button', { name: 'Done as planned' }).first().click();
+  await p.waitForTimeout(150);
+}
 await p.getByRole('button', { name: 'Finish workout' }).click().catch(() => undefined);
 await p.goto(srv.url + '/#start/pull-a');
 await p.waitForSelector('.slot');
@@ -103,10 +109,36 @@ for (const mode of modes) {
   await sheetShot('05-more-change', mode);
   await closeSheet();
 
+  await p.goto(srv.url + '/#start/push-b');
+  await p.waitForSelector('.slot');
+  await shot('07-workout-barbell', mode);
+
   await p.goto(srv.url + '/#train');
   await p.getByRole('button', { name: 'Log cardio' }).click();
   await sheetShot('06-cardio', mode);
   await closeSheet();
+}
+// The Mac: review screens at a laptop size.
+await p.setViewportSize({ width: 1440, height: 900 });
+for (const mode of modes) {
+  await p.emulateMedia({ colorScheme: mode as 'light' | 'dark' });
+  await p.goto(srv.url + '/#train');
+  await p.waitForSelector('.barbell');
+  await shot('10-mac-train', mode);
+  await p.goto(srv.url + '/#history');
+  await p.waitForSelector('.calendar');
+  await p.locator('.day', { hasText: /^17/ }).first().click().catch(() => undefined);
+  await shot('11-mac-history', mode);
+  await p.goto(srv.url + '/#body');
+  await p.locator('.group-card').first().waitFor();
+  await shot('12-mac-body', mode);
+  await shot('12-mac-body-b', mode, 800);
+  await p.locator('.group-card', { hasText: 'Arms' }).getByRole('button', { name: /^Biceps:/ }).click();
+  await sheetShot('13-mac-biceps', mode);
+  await closeSheet();
+  await p.goto(pullUrl);
+  await p.waitForSelector('.slot');
+  await shot('14-mac-workout', mode);
 }
 console.log(errors.length ? `Page errors:\n${errors.join('\n')}` : 'No page errors.');
 await browser.close();

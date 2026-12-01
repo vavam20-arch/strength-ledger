@@ -343,7 +343,7 @@ test('cardio: log a stair climber session from Train, see it in History, then fi
   assert.deepEqual(saved.map((c) => [c.activity, c.durationMin, c.distance, c.distanceUnit, c.date]), [['Stair climber', 20, 1250, 'steps', '2026-11-09']]);
 
   await phone.goto(server.url + '/#history');
-  const row = phone.getByRole('button', { name: /Edit Stair climber, 20 min · 1,250 steps/ });
+  const row = phone.getByRole('button', { name: /Edit Stair climber, 20 min, 1,250 steps/ });
   await row.click();
   const edit = phone.getByRole('dialog', { name: 'Edit cardio' });
   const m2 = edit.getByRole('textbox', { name: 'Minutes' });
@@ -397,7 +397,7 @@ test('legs: swap leg press for a back squat; the target comes from the old Fitbo
   await phone.getByRole('button', { name: 'Swap Leg Press' }).click();
   const picker = phone.getByRole('dialog', { name: 'Swap Leg Press' });
   const first = picker.locator('.pick').first();
-  assert.match((await first.textContent()) ?? '', /Quads · same main muscle/);
+  assert.match((await first.textContent()) ?? '', /Quads, same main muscle/);
   await picker.getByRole('button', { name: /Barbell Back Squat/ }).click();
   const card = phone.locator('.slot', { hasText: 'Barbell Back Squat' });
   await card.waitFor();
@@ -423,7 +423,7 @@ test('programs: deload week is lighter and leaves no mark on later targets', asy
   await phone.clock.setFixedTime(new Date('2026-11-23T08:00:00-05:00'));
   await phone.goto(server.url + '/#train');
   await phone.reload();
-  await phone.getByText('Deload week · lighter on purpose').waitFor();
+  await phone.locator('.program-line', { hasText: 'Deload week, lighter on purpose' }).waitFor();
   assert.equal(await phone.locator('.week-list').first().locator('.week-row').count(), 6);
   await phone.locator('.week-row', { hasText: 'Pull A' }).click();
   await phone.waitForSelector('.slot');
@@ -442,7 +442,7 @@ test('programs: deload week is lighter and leaves no mark on later targets', asy
   await phone.clock.setFixedTime(new Date('2026-11-30T08:00:00-05:00'));
   await phone.goto(server.url + '/#train');
   await phone.reload();
-  await phone.getByText('Upper / Lower Strength · week 1 of 4').waitFor();
+  await phone.locator('.program-line', { hasText: 'Upper / Lower Strength, week 1 of 4' }).waitFor();
   assert.deepEqual(await phone.locator('.week-list').first().locator('.wr-name').allTextContents(), ['Upper Heavy', 'Lower Heavy', 'Upper Volume', 'Lower Volume']);
   await phone.getByText('Optional this week').waitFor();
   assert.match((await phone.locator('.week-line').textContent()) ?? '', /0 of 4 workouts/);
@@ -473,14 +473,14 @@ test('programs: switch to Full Body this week from More; the Mac follows after s
   await shot(phone, '15-change-program');
   await sheet.getByRole('button', { name: 'Switch to Full Body × 3' }).click();
   await phone.goto(server.url + '/#train');
-  await phone.getByText('Full Body × 3 · week 1 of 4').waitFor();
+  await phone.locator('.program-line', { hasText: 'Full Body × 3, week 1 of 4' }).waitFor();
   assert.deepEqual(await phone.locator('.week-list').first().locator('.wr-name').allTextContents(), ['Full Body A', 'Full Body B', 'Full Body C']);
   await syncNow(phone);
   await mac.clock.setFixedTime(new Date('2026-11-30T09:00:00-05:00'));
   await syncNow(mac);
   await mac.goto(server.url + '/#train');
   await mac.reload();
-  await mac.getByText('Full Body × 3 · week 1 of 4').waitFor();
+  await mac.locator('.program-line', { hasText: 'Full Body × 3, week 1 of 4' }).waitFor();
 });
 
 test('appearance: choose Dark on the phone; it sticks after a reload and the Mac follows', async () => {
@@ -491,10 +491,10 @@ test('appearance: choose Dark on the phone; it sticks after a reload and the Mac
   await group.getByRole('radio', { name: 'Dark' }).click();
   const bg = () => phone.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert.equal(await phone.evaluate(() => document.documentElement.dataset['theme']), 'dark');
-  assert.equal(await bg(), 'rgb(12, 15, 19)', 'dark floor even though the device is in light mode');
+  assert.equal(await bg(), 'rgb(13, 16, 19)', 'dark floor even though the device is in light mode');
   await phone.reload();
   await phone.waitForSelector('h1');
-  assert.equal(await bg(), 'rgb(12, 15, 19)');
+  assert.equal(await bg(), 'rgb(13, 16, 19)');
   await shot(phone, '16-appearance-dark');
   await syncNow(phone);
   await syncNow(mac);
@@ -503,7 +503,7 @@ test('appearance: choose Dark on the phone; it sticks after a reload and the Mac
   await phone.goto(server.url + '/#more');
   await phone.getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio', { name: 'Automatic' }).click();
   assert.equal(await phone.evaluate(() => document.documentElement.dataset['theme'] ?? null), null);
-  assert.equal(await bg(), 'rgb(237, 239, 242)');
+  assert.equal(await bg(), 'rgb(244, 245, 246)');
 });
 
 test('how to: the RDL card shows cues offline-ready and plays the demo inside the app on tap', async () => {

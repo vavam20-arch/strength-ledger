@@ -20,13 +20,13 @@ export async function programSection(onChange: () => void): Promise<HTMLElement>
       h('strong', { class: 'program-name' }, p.id === DELOAD_ID ? 'Deload week' : p.name),
       h('span', { class: 'muted' }, plan.overrun
         ? `Block finished ${shortDate(end)}. Carrying on until you choose what's next.`
-        : `Week ${plan.week} of ${plan.block.weeks} · until ${shortDate(end)}`),
+        : `Week ${plan.week} of ${plan.block.weeks}, until ${shortDate(end)}`),
       h('p', { class: 'note' }, p.description)),
     blocks.length
       ? h('div', { class: 'stack' },
           h('h3', null, 'Coming up'),
           h('ul', { class: 'plain-list upcoming' },
-            blocks.map((b) => h('li', null, h('span', null, nameOfBlock(b)), h('span', { class: 'muted' }, `${shortDate(b.start)} · ${b.weeks} week${b.weeks === 1 ? '' : 's'}`)))))
+            blocks.map((b) => h('li', null, h('span', null, nameOfBlock(b)), h('span', { class: 'muted' }, `${shortDate(b.start)}, ${b.weeks} week${b.weeks === 1 ? '' : 's'}`)))))
       : null,
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'btn primary', onclick: () => void changeSheet(plan.block, onChange) }, 'Change program')),
@@ -40,7 +40,7 @@ function workoutsOf(p: Program): HTMLElement {
   return h('div', null,
     p.workouts.map((w) =>
       h('div', { class: 'prog', 'data-plate': w.plate },
-        h('h3', null, w.name, w.optional ? h('span', { class: 'chip' }, 'Optional') : null, h('span', { class: 'muted' }, ` · ${w.focus}`)),
+        h('h3', null, w.name, w.optional ? h('span', { class: 'chip' }, 'Optional') : null, h('span', { class: 'muted' }, w.focus)),
         h('ul', { class: 'plain-list' }, w.slots.map((s) => h('li', null, h('span', null, exerciseName(s.exerciseId)), h('span', { class: 'mono' }, `${s.sets} × ${s.repMin}–${s.repMax}`)))))));
 }
 

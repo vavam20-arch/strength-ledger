@@ -19,7 +19,7 @@ const unitFor = (activity: string): 'mi' | 'steps' => ACTIVITIES.find((a) => a.n
 const INTENSITIES = ['Easy', 'Moderate', 'Hard'];
 
 export const formatCardio = (c: AppCardio): string =>
-  `${c.durationMin} min${c.distance != null ? ` · ${c.distanceUnit === 'steps' ? `${c.distance.toLocaleString()} steps` : c.distanceUnit === 'm' ? `${c.distance} m` : `${c.distance} mi`}` : ''}${c.incline != null ? ` · ${c.incline}% incline` : ''}`;
+  `${c.durationMin} min${c.distance != null ? `, ${c.distanceUnit === 'steps' ? `${c.distance.toLocaleString()} steps` : c.distanceUnit === 'm' ? `${c.distance} m` : `${c.distance} mi`}` : ''}${c.incline != null ? ` · ${c.incline}% incline` : ''}`;
 
 export async function cardioThisWeek(): Promise<{ count: number; minutes: number }> {
   const wk = weekKey(today());

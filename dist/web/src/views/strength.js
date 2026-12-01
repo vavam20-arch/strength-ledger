@@ -87,7 +87,7 @@ function groupCard(group       , points              , change               , da
             h('span', { class: 'mr-name' }, muscleLabel(m)),
             h('span', { class: 'mr-vol muted', title: 'Average over the last 4 weeks' }, `${fmt(vol.perWeek)} sets/wk`),
             h('span', { class: `mr-change ${t.changePct == null ? 'muted' : t.changePct >= 0 ? 'up' : 'down'}` }, pct(t.changePct)),
-            h('span', { class: 'mr-go', 'aria-hidden': 'true' }, '›')));
+            h('span', { class: 'mr-go', 'aria-hidden': 'true' })));
       })),
   );
 }
@@ -125,7 +125,7 @@ function muscleSheet(t             , data      )       {
           h('tbody', null,
             t.exercises.map((e) =>
               h('tr', null,
-                h('th', { scope: 'row' }, e.name, h('span', { class: 'muted ex-meta' }, `${e.exerciseId.startsWith('fitbod-') ? 'Fitbod gym · ' : ''}${e.sets} sets · last ${shortDate(e.lastDate)}`)),
+                h('th', { scope: 'row' }, e.name, h('span', { class: 'muted ex-meta' }, `${e.sets} sets, last ${shortDate(e.lastDate)}${e.exerciseId.startsWith('fitbod-') ? ', Fitbod gym' : ''}`)),
                 h('td', null, h('span', { class: 'mono' }, `${fmt(e.lastSet.weight)} × ${e.lastSet.reps}`), h('span', { class: 'muted ex-meta' }, `est. ${Math.round(e.last)}`)),
                 h('td', { class: e.changePct >= 0 ? 'up' : 'down' }, pct(e.changePct))))))
       : h('p', { class: 'muted' }, 'No exercises for this muscle in this range yet.'),
@@ -136,7 +136,7 @@ function muscleSheet(t             , data      )       {
 }
 
 const volLine = (v             )         =>
-  `${shortDate(v.start)}–${shortDate(v.end)}: ${fmt(v.perWeek)} sets/wk${v.from.length ? ` · ${v.from.slice(0, 3).map((f) => `${f.name} ${fmt(f.sets)}`).join(', ')}` : ''}`;
+  `${shortDate(v.start)}–${shortDate(v.end)}: ${fmt(v.perWeek)} sets/wk${v.from.length ? `. ${v.from.slice(0, 3).map((f) => `${f.name} ${fmt(f.sets)}`).join(', ')}` : ''}`;
 
 /** Weekly sets as bars, with the 10–20 growth band shaded; tap a bar to read it. */
 function volumeChart(vol               , label        , readout             )              {
@@ -215,7 +215,7 @@ function chart(points              , label        , readout             )       
     dot.setAttribute('cx', X(i).toFixed(1));
     dot.setAttribute('cy', Y(p.index).toFixed(1));
     dot.setAttribute('visibility', 'visible');
-    readout.textContent = `${shortDate(p.start)}–${shortDate(p.end)}: ${p.index.toFixed(1)}${p.basis ? ` · from ${p.basis} exercise${p.basis === 1 ? '' : 's'}` : i === 0 ? ' · starting point' : ' · no comparable sessions'}`;
+    readout.textContent = `${shortDate(p.start)}–${shortDate(p.end)}: ${p.index.toFixed(1)}${p.basis ? `, from ${p.basis} exercise${p.basis === 1 ? '' : 's'}` : i === 0 ? ', starting point' : ', no comparable sessions'}`;
   };
   const hide = () => {
     cursor.setAttribute('visibility', 'hidden');

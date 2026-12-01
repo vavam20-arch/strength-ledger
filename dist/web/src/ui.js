@@ -50,6 +50,8 @@ export const ICONS = {
 export const icon = (name                    , cls = 'ico')                  => h('span', { class: cls, html: ICONS[name] });
 
 export function toast(message        , ms = 2600)       {
+  // One message at a time: a new one replaces whatever is showing.
+  for (const old of document.querySelectorAll('.toast')) old.remove();
   const el = h('div', { class: 'toast', role: 'status' }, message);
   document.body.append(el);
   requestAnimationFrame(() => el.classList.add('show'));
@@ -59,16 +61,31 @@ export function toast(message        , ms = 2600)       {
   }, ms);
 }
 
-/** Bottom sheet; resolves when closed. */
+/** Bottom sheet (a centred dialog on wide screens). Escape or Done closes it; focus moves in, the
+ *  page behind is inert, and focus returns to whatever opened it. */
 export function sheet(title        , body      , opts                           = {})                        {
+  const opener = document.activeElement                      ;
+  const behind = [...document.body.children].filter((el) => !el.classList.contains('toast'))                 ;
   const scrim = h('div', { class: 'scrim' });
+  const headingId = `sheet-${Math.random().toString(36).slice(2, 8)}`;
   const panel = h(
     'div',
-    { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-    h('div', { class: 'sheet-head' }, h('h2', null, title), h('button', { class: 'btn ghost', type: 'button', onclick: () => close() }, 'Done')),
+    { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'aria-labelledby': headingId, tabindex: '-1' },
+    h('div', { class: 'sheet-head' }, h('h2', { id: headingId }, title), h('button', { class: 'btn ghost', type: 'button', onclick: () => close() }, 'Done')),
     h('div', { class: 'sheet-body' }, body),
   );
+  let closed = false;
+  const onKey = (e               ) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
+  };
   const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey);
+    for (const el of behind) el.inert = false;
     panel.classList.remove('open');
     scrim.classList.remove('open');
     setTimeout(() => {
@@ -76,12 +93,16 @@ export function sheet(title        , body      , opts                           
       scrim.remove();
     }, 250);
     opts.onClose?.();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
   };
   scrim.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  for (const el of behind) el.inert = true;
   document.body.append(scrim, panel);
   requestAnimationFrame(() => {
     scrim.classList.add('open');
     panel.classList.add('open');
+    panel.focus({ preventScroll: true });
   });
   return { close };
 }

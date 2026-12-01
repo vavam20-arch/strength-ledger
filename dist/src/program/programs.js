@@ -178,7 +178,7 @@ export function deloadOf(base         )          {
         ...w,
         key: DL + w.key,
         name: w.name,
-        focus: `Deload · ${w.focus}`,
+        focus: `Deload, ${w.focus.charAt(0).toLowerCase()}${w.focus.slice(1)}`,
         slots: w.slots.map((s) => ({ ...s, key: DL + s.key, sets: Math.max(1, Math.round(s.sets * 0.6)) })),
       })),
   };
@@ -289,5 +289,5 @@ export function weekShape(p         )         {
   const req = p.workouts.filter((w) => !w.optional).length;
   const opt = p.workouts.length - req;
   const sets = Math.round(p.workouts.filter((w) => !w.optional).reduce((n, w) => n + w.slots.reduce((m, s) => m + s.sets, 0), 0) / Math.max(1, req));
-  return `${req} workouts${opt ? ` + ${opt} optional` : ''} · about ${sets} sets each`;
+  return `${req} workouts${opt ? ` + ${opt} optional` : ''}, about ${sets} sets each`;
 }

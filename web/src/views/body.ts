@@ -23,7 +23,7 @@ export async function renderBody(root: HTMLElement): Promise<void> {
 
   const input = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'lb', class: 'num-input wide', 'aria-label': 'Bodyweight in pounds' });
   const date = h('input', { type: 'date', value: t, max: t, 'aria-label': 'Date' });
-  const form = h('form', { class: 'card weigh', onsubmit: async (e: Event) => {
+  const form = h('form', { class: 'weigh stack', onsubmit: async (e: Event) => {
     e.preventDefault();
     const v = Number(input.value.replace(',', '.'));
     if (!Number.isFinite(v) || v < 70 || v > 600) return toast('Enter your weight in pounds, for example 210.5.');
@@ -39,13 +39,14 @@ export async function renderBody(root: HTMLElement): Promise<void> {
   fill(
     root,
     h('header', { class: 'page-head' }, h('h1', null, 'Body')),
+    h('div', { class: 'body-top' },
     form,
     h('div', { class: 'stat-row' },
       stat('7-day average', now7 != null ? `${now7.toFixed(1)} lb` : '—'),
       stat('Change per week', ratePerWeek != null ? `${ratePerWeek > 0 ? '+' : ''}${ratePerWeek.toFixed(1)} lb` : 'Needs 4 weeks'),
       stat(`To ${GOAL_LB} lb`, weeksToGoal != null ? `~${Math.ceil(weeksToGoal)} weeks` : now7 != null ? `${(now7 - GOAL_LB).toFixed(1)} lb to go` : '—')),
     sparkline(weights.filter((w) => daysBetween(w.date, t) <= 120)),
-    h('p', { class: 'note' }, `Target pace: about 1 lb a week (0.5% of bodyweight). The 7-day average smooths out day-to-day water changes.`),
+    h('p', { class: 'note' }, `Target pace: about 1 lb a week (0.5% of bodyweight). The 7-day average smooths out day-to-day water changes.`)),
     await strengthSection(),
     tapeForm(all, root),
     h('h2', { class: 'section-title' }, 'Recent weigh-ins'),
@@ -75,9 +76,9 @@ function sparkline(points: Array<{ date: string; lb: number }>): HTMLElement {
   });
   const path = avgPts.map((p, i) => `${i ? 'L' : 'M'}${X(p.date).toFixed(1)} ${Y(p.lb).toFixed(1)}`).join(' ');
   const dots = points.map((p) => `<circle cx="${X(p.date).toFixed(1)}" cy="${Y(p.lb).toFixed(1)}" r="2.2" class="sp-dot"/>`).join('');
-  return h('figure', { class: 'card spark' },
+  return h('figure', { class: 'spark' },
     h('div', { html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bodyweight over the last four months, with 7-day average and the ${GOAL_LB} lb goal"><line x1="${P}" x2="${W - P}" y1="${Y(GOAL_LB)}" y2="${Y(GOAL_LB)}" class="sp-goal"/>${dots}<path d="${path}" class="sp-line"/></svg>` }),
-    h('figcaption', { class: 'muted' }, `Dots: weigh-ins · Line: 7-day average · Dashed: ${GOAL_LB} lb goal`));
+    h('figcaption', { class: 'muted' }, `Dots are weigh-ins, the line is the 7-day average, the dashed line is your ${GOAL_LB} lb goal.`));
 }
 
 function tapeForm(all: AppMeasurement[], root: HTMLElement): HTMLElement {
@@ -85,7 +86,7 @@ function tapeForm(all: AppMeasurement[], root: HTMLElement): HTMLElement {
   const fields: Array<[keyof AppMeasurement, string]> = [['waist', 'Waist'], ['chest', 'Chest'], ['shoulders', 'Shoulders'], ['leftArm', 'Left arm'], ['rightArm', 'Right arm'], ['leftCalf', 'Left calf'], ['rightCalf', 'Right calf']];
   const inputs = fields.map(([k, label]) => [k, h('input', { type: 'text', inputmode: 'decimal', placeholder: last?.[k] != null ? String(last[k]) : 'in', 'aria-label': `${label} in inches`, class: 'num-input' })] as const);
   return h('details', { class: 'card tape' },
-    h('summary', null, 'Tape measurements (optional)', last ? h('span', { class: 'muted' }, ` · last ${shortDate(last.date)}`) : null),
+    h('summary', null, 'Tape measurements (optional)', last ? h('span', { class: 'muted' }, `last ${shortDate(last.date)}`) : null),
     h('form', { onsubmit: async (e: Event) => {
       e.preventDefault();
       const d = today();

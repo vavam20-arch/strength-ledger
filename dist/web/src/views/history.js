@@ -58,25 +58,27 @@ export async function renderHistory(root             )                {
   fill(
     root,
     h('header', { class: 'page-head' }, h('h1', null, 'History')),
+    h('div', { class: 'cols history' },
+    h('section', { class: 'col', 'aria-label': 'Calendar' },
     h('div', { class: 'cal-head' },
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Previous month', onclick: () => shift(-1) }, icon('back')),
       h('h2', null, monthTitle(first)),
       h('button', { type: 'button', class: 'icon-btn flip', 'aria-label': 'Next month', disabled: month >= today().slice(0, 7), onclick: () => shift(1) }, icon('back'))),
-    h('div', { class: 'calendar', role: 'group', 'aria-label': monthTitle(first) }, cells),
-    await dayDetail(selected, sets.filter((s) => s.performedDate === selected), cardio.filter((c) => c.date === selected), () => void renderHistory(root)),
+    h('div', { class: 'calendar', role: 'group', 'aria-label': monthTitle(first) }, cells)),
+    await dayDetail(selected, sets.filter((s) => s.performedDate === selected), cardio.filter((c) => c.date === selected), () => void renderHistory(root))),
   );
 }
 
 async function dayDetail(day        , sets          , cardio             , refresh            )                       {
   const box = h('section', { class: 'day-detail' }, h('h2', { class: 'section-title' }, longDate(day)));
   if (!sets.length && !cardio.length) {
-    box.append(h('p', { class: 'muted' }, 'Nothing logged on this day.'));
+    box.append(h('p', { class: 'muted' }, day > today() ? 'This day hasn’t happened yet.' : 'Nothing logged on this day. Pick a day with a coloured dot to see its workout.'));
   }
   const bySession = new Map                  ();
   for (const s of sets) bySession.set(s.sessionId, [...(bySession.get(s.sessionId) ?? []), s]);
   for (const [sid, list] of bySession) {
     const sess = await getSession(sid);
-    const card = h('div', { class: 'card day-card', 'data-plate': plateOf(sess?.template ?? '') }, h('h3', null, sess ? workoutName(sess.template) : 'Workout', sess?.source && sess.source !== 'app' ? h('span', { class: 'muted' }, sess.source === 'fitbod' ? ' · Fitbod' : ' · earlier app') : null));
+    const card = h('div', { class: 'card day-card', 'data-plate': plateOf(sess?.template ?? '') }, h('h3', null, sess ? workoutName(sess.template) : 'Workout', sess?.source && sess.source !== 'app' ? h('span', { class: 'muted' }, sess.source === 'fitbod' ? 'from Fitbod' : 'from your earlier app') : null));
     const byEx = new Map                  ();
     for (const s of list.sort((a, b) => a.order - b.order)) byEx.set(s.exerciseId, [...(byEx.get(s.exerciseId) ?? []), s]);
     for (const [exId, xs] of byEx) {

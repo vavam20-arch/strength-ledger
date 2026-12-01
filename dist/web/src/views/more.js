@@ -115,7 +115,7 @@ function importSection(root             )              {
           importNow = `${f.name}: ${m}`;
           drawImportLog();
         });
-        importLog.push(`${f.name}: ${r.added.toLocaleString()} new records. ${Object.entries(r.totals).map(([k, v]) => `${k} ${v.toLocaleString()}`).join(' · ')}`);
+        importLog.push(`${f.name}: ${r.added.toLocaleString()} new records. ${Object.entries(r.totals).map(([k, v]) => `${k} ${v.toLocaleString()}`).join(', ')}.`);
       } catch (err) {
         importLog.push(`${f.name}: ${(err         ).message}`);
       }
@@ -138,9 +138,9 @@ function describe(st                              )         {
   const when = st.lastSync ? new Date(st.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
   switch (st.state) {
     case 'synced':
-      return `Up to date${when ? ` · ${when}` : ''}.`;
+      return `Up to date${when ? `, ${when}` : ''}.`;
     case 'syncing':
-      return st.pending ? `Syncing · ${st.pending.toLocaleString()} changes to send.` : 'Syncing…';
+      return st.pending ? `Syncing ${st.pending.toLocaleString()} changes.` : 'Syncing…';
     case 'offline':
       return `Offline. ${st.pending ? `${st.pending} changes are saved here and will send when you are back online.` : 'Everything is saved on this device.'}`;
     case 'error':

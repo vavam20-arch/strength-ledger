@@ -120,7 +120,7 @@ export async function renderWorkout(root             , id        )              
       : null,
     h('label', { class: 'log-date' }, h('span', null, 'Logging for'), h('strong', null, relativeDay(logDate)), dateInput),
     logDate !== today() ? h('p', { class: 'note' }, `Catch-up mode: new sets are dated ${longDate(logDate)}.`) : null,
-    sess.status === 'finished' ? h('p', { class: 'chip good' }, 'Finished · you can still add or fix sets') : null,
+    sess.status === 'finished' ? h('p', { class: 'chip good finished-note' }, 'Finished. You can still add or fix sets.') : null,
   );
 
   const body         = [];
@@ -129,9 +129,10 @@ export async function renderWorkout(root             , id        )              
     body.push(await slotCard(sess, slot, i, slots, sets, pending, logDate, isProgram, rerender));
   }
 
-  fill(root, 
+  fill(root,
     header,
     ...body,
+    h('div', { class: 'workout-end' },
     isProgram ? h('button', { class: 'btn wide', type: 'button', onclick: () => pickExercise('Add an exercise', null, async (exId) => addExercise(sess, exId).then(rerender)) }, icon('plus'), 'Add an exercise') : null,
     sess.status === 'open'
       ? h('button', { class: 'btn primary wide finish', type: 'button', onclick: async () => {
@@ -144,7 +145,7 @@ export async function renderWorkout(root             , id        )              
           await update            ('sessions', sess.id, { status: 'open', finishedAt: null });
           syncSoon();
           rerender();
-        } }, 'Reopen workout'),
+        } }, 'Reopen workout')),
   );
 }
 
@@ -171,7 +172,7 @@ function kneeCheck(sess            , rerender            )              {
           h('li', null, 'Or do this workout later in the week.')),
         h('p', { class: 'note' }, 'If knee pain keeps coming back or gets worse, see a doctor or physical therapist.'))
     : null;
-  return h('section', { class: 'card knee' }, h('div', { class: 'knee-row' }, h('span', null, h('strong', null, 'Knee check'), h('span', { class: 'muted' }, ' optional · 0 = fine, 3 = sore')), h('div', { class: 'segs' }, chips)), advice);
+  return h('section', { class: 'card knee' }, h('div', { class: 'knee-row' }, h('span', null, h('strong', null, 'Knee check'), h('span', { class: 'muted' }, 'Optional. 0 is fine, 3 is sore.')), h('div', { class: 'segs' }, chips)), advice);
 }
 
 async function slotCard(
@@ -257,18 +258,27 @@ async function slotCard(
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Swap ${ex.name}`, onclick: () => pickExercise(`Swap ${ex.name}`, ex, async (newId) => swap(sess, slot, newId).then(rerender)) }, icon('swap')))
     : null;
 
+  const complete = planned > 0 && work.filter((s) => s.completed).length >= planned;
+  const loadout = target?.weight != null && !bw ? barMath(ex, target.weight) : null;
   return h(
     'section',
-    { class: 'card slot', 'aria-label': ex.name, 'data-plate': plateOf(sess.template) },
+    { class: `card slot${complete ? ' is-complete' : ''}`, 'aria-label': ex.name, 'data-plate': plateOf(sess.template) },
     h('div', { class: 'slot-head' },
       h('div', { class: 'slot-title' },
         h('h2', null, ex.name),
         howTo ? h('button', { type: 'button', class: 'howto-link', 'aria-label': `How to do ${ex.name}`, onclick: () => openHowTo(ex.name, howTo) }, icon('play'), 'How to') : null,
         h('p', { class: 'slot-plan' },
           isProgram ? `${slot.sets} sets of ${slot.repMin}–${slot.repMax}` : 'Logged before',
-          target ? h('span', { class: `chip ${toneFor(target.decision)}` }, DECISION_LABEL[target.decision] ?? target.decision) : null)),
+          complete
+            ? h('span', { class: 'slot-done' }, icon('check'), 'All sets logged')
+            : target ? h('span', { class: `chip ${toneFor(target.decision)}` }, DECISION_LABEL[target.decision] ?? target.decision) : null)),
       actions),
-    targetLine ? h('p', { class: 'target-row' }, h('span', { class: 'target-label' }, 'Target'), h('span', { class: 'target' }, targetLine)) : null,
+    targetLine
+      ? h('div', { class: 'target-row' },
+          h('span', { class: 'target-label' }, 'Target'),
+          h('span', { class: 'target' }, targetLine),
+          loadout)
+      : null,
     why,
     h('div', { class: 'set-head', 'aria-hidden': 'true' }, h('span', null, 'Set'), h('span', null, bw ? '' : ex.loadType === 'assisted' ? 'Assist (lb)' : ex.loadType === 'weighted' ? 'Added (lb)' : 'Weight (lb)'), h('span', null, 'Reps'), h('span', null, '')),
     h('div', { class: 'sets' }, rows),
@@ -339,6 +349,24 @@ function statusIcon(isPending         )              {
     : h('span', { class: 'sync-dot', title: 'Saved and synced', 'aria-label': 'Saved and synced' });
 }
 
+/** Bar math for barbell lifts on a 45 lb bar: the plates to load on each side. */
+const PLATES = [45, 35, 25, 10, 5, 2.5];
+export function platesPerSide(total        , bar = 45)                  {
+  let side = (total - bar) / 2;
+  if (side < 0) return null;
+  const out           = [];
+  for (const p of PLATES) while (side >= p - 1e-9) { out.push(p); side -= p; }
+  return Math.abs(side) < 1e-9 ? out : null;
+}
+function barMath(ex          , total        )                     {
+  if (ex.loadType !== 'external' || !/^barbell\b|^romanian deadlift$/i.test(ex.name)) return null;
+  const plates = platesPerSide(total);
+  if (!plates) return null;
+  return h('p', { class: 'loadout', 'aria-label': plates.length ? `Load ${plates.join(' + ')} lb on each side of a 45 lb bar` : 'Empty 45 lb bar' },
+    h('span', null, plates.length ? 'Each side' : 'Empty bar'),
+    plates.map((p) => h('b', { class: 'plt', 'data-w': String(p), 'aria-hidden': 'true' }, fmtNum(p))));
+}
+
 const fmtLoad = (ex          , w        )         =>
   ex.loadType === 'assisted' ? `${fmtNum(w)} lb assist` : ex.loadType === 'weighted' ? (w > 0 ? `+${fmtNum(w)} lb` : 'Bodyweight') : `${fmtNum(w)} lb`;
 const repsText = (reps          )         => (reps.length && reps.every((x) => x === reps[0]) ? `${reps[0]}` : reps.join(', '));
@@ -396,7 +424,7 @@ function pickExercise(title        , current                 , onPick           
       list.append(h('li', null, h('button', { type: 'button', class: 'pick', onclick: async () => {
         s.close();
         await onPick(e.id);
-      } }, h('strong', null, e.name), h('span', { class: 'muted' }, e.primary === primary && primary ? `${e.primary} · same main muscle` : e.primary))));
+      } }, h('strong', null, e.name), h('span', { class: 'muted' }, e.primary === primary && primary ? `${e.primary}, same main muscle` : e.primary))));
     }
   };
   search.addEventListener('input', draw);

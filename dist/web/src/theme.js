@@ -7,8 +7,8 @@ import { save } from './store.js';
                                                             
 
                                                    
-const LIGHT_BAR = '#edeff2';
-const DARK_BAR = '#0c0f13';
+const LIGHT_BAR = '#f4f5f6';
+const DARK_BAR = '#0d1013';
 
 export async function getAppearance()                      {
   const rec = await get                                      ('settings', 'appearance');
