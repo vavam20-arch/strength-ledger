@@ -68,6 +68,9 @@ export const MUSCLES: Record<string, Record<string, number>> = {
   'Machine Hip Abductor': { Glutes: 1 },
   // Free-weight and cable variations used by the programs.
   'Barbell Bench Press': { Chest: 1, Triceps: 0.5, 'Front delts': 0.5 },
+  // Dips: lean forward for chest, stay upright for triceps; both count fully.
+  Dips: { Chest: 1, Triceps: 1, 'Front delts': 0.5 },
+  'Assisted Dips': { Chest: 1, Triceps: 1, 'Front delts': 0.5 },
   'Dumbbell Shoulder Press': { 'Front delts': 1, 'Side delts': 0.5, Triceps: 0.5 },
   'Cable Face Pull': { 'Rear delts': 1, Traps: 0.5 },
   'Incline Dumbbell Curl': { Biceps: 1 },
@@ -79,7 +82,7 @@ export const MUSCLES: Record<string, Record<string, number>> = {
 /** Exercises done for reps with no added load. */
 const BODYWEIGHT = new Set(['Ab Rollout', 'Vertical Leg Raise']);
 /** Bodyweight exercises where you may hold extra weight: log the added weight (0 for none). */
-const WEIGHTED = new Set(['45° Back Extension']);
+const WEIGHTED = new Set(['45° Back Extension', 'Dips']);
 
 /** Display names for every catalog exercise, by ID. */
 export const CATALOG_NAMES: Record<string, string> = Object.fromEntries(Object.keys(MUSCLES).map((n) => [slugify(n), n]));

@@ -49,3 +49,11 @@ test('every exercise in every program has a How-to card', async () => {
   }
   assert.deepEqual([...missing], []);
 });
+
+test('dips and bench press: in the library, logged the right way, with How-to cards', async () => {
+  const { inferLoadType } = await import('../src/import/catalog.ts');
+  assert.equal(inferLoadType('Dips', false), 'weighted', 'bodyweight plus optional added weight');
+  assert.equal(inferLoadType('Assisted Dips', false), 'assisted');
+  assert.equal(inferLoadType('Barbell Bench Press', false), 'external');
+  for (const n of ['Dips', 'Assisted Dips', 'Barbell Bench Press']) assert.ok(howToFor({ name: n })?.clip, n);
+});

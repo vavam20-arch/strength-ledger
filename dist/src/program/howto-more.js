@@ -21,6 +21,46 @@ const lateralRaise        = {
 };
 
 export const MORE_HOW_TO                        = {
+  'Barbell Bench Press': {
+    setup: [
+      'Lie with your eyes under the bar; set the safety bars just below chest height.',
+      'Grip a little wider than your shoulders, bar low in your palm over the wrist.',
+      'Squeeze your shoulder blades together and down; feet flat, slight arch.',
+    ],
+    cues: [
+      'Unrack and bring the bar over your shoulders with straight arms.',
+      'Lower it to your lower chest, elbows about 45° from your body.',
+      'Touch lightly, then press up and slightly back toward your face.',
+    ],
+    avoid: ['Bouncing the bar off your chest.', 'Flaring the elbows straight out, which strains the shoulders.', 'Hips lifting off the bench.'],
+    clip: { id: 'XjrsqShr-Ic', channel: DB },
+  },
+  Dips: {
+    setup: [
+      'Parallel bars about shoulder width; jump or step up to straight arms.',
+      'Log added weight on a belt or between your feet; 0 for bodyweight.',
+    ],
+    cues: [
+      'For chest: lean your torso forward and let the elbows flare slightly.',
+      'Lower until your shoulders are a little below your elbows, or until you feel a good stretch.',
+      'Press back up to straight arms without shrugging.',
+    ],
+    avoid: ['Dropping too deep if the front of your shoulders hurts.', 'Swinging your legs to get up.'],
+    clip: { id: '2c1l6dleAS0', channel: 'VAHVA Fitness' },
+  },
+  'Assisted Dips': {
+    setup: [
+      'More weight on the stack means more help: start with enough to get your reps.',
+      'Kneel or stand on the pad, hands on the dip handles, arms straight.',
+    ],
+    cues: [
+      'Lean forward slightly and lower until your upper arms are about parallel to the floor.',
+      'Press back up to straight arms, shoulders down.',
+      'As you get stronger, lower the assist weight.',
+    ],
+    avoid: ['Letting the pad bounce you out of the bottom.', 'Shrugging your shoulders up to your ears.'],
+    clip: { id: 'WpRIU25XY48', channel: 'Life Fitness Australia' },
+  },
   'Seated Chest Press — Weight Stack': {
     setup: [
       'Set the seat so the handles line up with the middle of your chest.',
