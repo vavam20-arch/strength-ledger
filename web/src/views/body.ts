@@ -25,7 +25,8 @@ export async function renderBody(root: HTMLElement): Promise<void> {
   const now7 = avg(addDays(t, -6), t);
   const prev7 = avg(addDays(t, -34), addDays(t, -28));
   const ratePerWeek = now7 != null && prev7 != null ? (now7 - prev7) / 4 : null;
-  const weeksToGoal = ratePerWeek != null && ratePerWeek < 0 && now7 != null ? (now7 - goalLb) / -ratePerWeek : null;
+  const delta = now7 == null ? null : goalLb - now7;
+  const weeksToGoal = ratePerWeek != null && delta != null && delta * ratePerWeek > 0 ? Math.abs(delta / ratePerWeek) : null;
 
   const input = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'lb', class: 'num-input wide', 'aria-label': 'Bodyweight in pounds' });
   const date = h('input', { type: 'date', value: t, max: t, 'aria-label': 'Date' });
@@ -53,7 +54,7 @@ export async function renderBody(root: HTMLElement): Promise<void> {
     h('div', { class: 'stat-row' },
       stat('7-day average', now7 != null ? `${now7.toFixed(1)} lb` : '—'),
       stat('Change per week', ratePerWeek != null ? `${ratePerWeek > 0 ? '+' : ''}${ratePerWeek.toFixed(1)} lb` : now7 == null ? 'Needs recent readings' : 'Needs comparison readings'),
-      stat(`To ${goalLb} lb`, weeksToGoal != null ? `~${Math.ceil(weeksToGoal)} weeks` : now7 != null ? `${(now7 - goalLb).toFixed(1)} lb to go` : '—')),
+      stat(`To ${goalLb} lb`, weeksToGoal != null ? `~${Math.ceil(weeksToGoal)} weeks` : now7 != null ? `${Math.abs(now7 - goalLb).toFixed(1)} lb from goal` : '—')),
     sparkline(weights.filter((w) => daysBetween(w.date, t) <= 120)),
     h('p', { class: 'note' }, 'Use a consistent time and conditions. A recent average is only as representative as the readings you log.')),
     h('p', { class: 'note' }, now7 == null ? 'No weigh-in in the last seven days. Log a current reading to calculate a recent average.' : ratePerWeek == null ? 'A rate needs readings in both the current seven-day window and the comparison window four weeks ago.' : 'The rate compares two seven-day windows four weeks apart. Sparse readings can make it noisy.'),

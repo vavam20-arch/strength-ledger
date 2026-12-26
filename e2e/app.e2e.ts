@@ -321,7 +321,7 @@ test('a new week starts empty on Monday', async () => {
   await phone.waitForSelector('h1');
   assert.match((await phone.locator('h1').textContent()) ?? '', /Your training week/);
   assert.equal(await phone.locator('.week-pct').textContent(), '0%');
-  assert.match((await phone.locator('.week-line').textContent()) ?? '', /^0 of 83 sets0 of 6 workouts6 days left/);
+  assert.match((await phone.locator('.week-line').textContent()) ?? '', /^0 of 83 sets0 of 6 workouts7 days left/);
   assert.match((await phone.locator('.week-pace').textContent()) ?? '', /83 planned sets remain across 7 days including today/);
 });
 

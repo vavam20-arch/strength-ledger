@@ -25,9 +25,9 @@ jobs:
       - name: Build
         run: npm run build
       - name: End-to-end tests
-        run: SHOTS=out/e2e node --test --test-timeout=600000 e2e/app.e2e.ts
+        run: SHOTS=out/e2e node --test --test-reporter=tap --test-timeout=600000 e2e/app.e2e.ts
       - name: Design screenshots
-        if: success()
+        if: always()
         run: node scripts/design-shots.ts out/design both
       - uses: actions/upload-artifact@v4
         if: always()

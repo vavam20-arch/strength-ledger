@@ -3,7 +3,7 @@
 
 import { clear, fill, fmtNum, h, icon, sheet, stepper, toast } from '../ui.js';
 import { exerciseFor, exerciseName, planFor, plateOf, sessionSlots, slotsFromSets, targetFor, weekBoard, weekProgress, workoutByKey, workoutName } from '../coach.js';
-import { getSession, pendingIds, save, setsForSession, update,                                               } from '../store.js';
+import { getSession, pendingIds, save, setsForExercise, setsForSession, update,                                               } from '../store.js';
 import { longDate, relativeDay, today, weekKey } from '../dates.js';
 import { MUSCLES, slugify } from '../../../src/import/catalog.js';
 
@@ -228,6 +228,9 @@ async function slotCard(
   const ex = await exerciseFor(slot.exerciseId);
   const howTo = howToFor(ex);
   const target = sess.targets?.[slot.key];
+  const earlier = (await setsForExercise(slot.exerciseId)).filter((s) => s.sessionId !== sess.id && s.completed && s.kind === 'work' && s.performedDate <= logDate).sort((a, b) => b.performedDate.localeCompare(a.performedDate) || b.order - a.order);
+  const latestSession = earlier[0]?.sessionId;
+  const previous = earlier.filter((s) => s.sessionId === latestSession).sort((a, b) => a.order - b.order);
   const mine = allSets.filter((s) => (isProgram ? s.slotKey === slot.key : (s.slotKey ?? s.exerciseId) === slot.key) && s.exerciseId === slot.exerciseId);
   const previousVariants = allSets.filter((s) => s.slotKey === slot.key && s.exerciseId !== slot.exerciseId && s.completed);
   const locked = equipmentLocked(allSets);
@@ -350,6 +353,7 @@ async function slotCard(
           loadout)
       : null,
     why,
+    previous.length ? h('p', { class: 'previous-performance note' }, h('strong', null, 'Last time on this equipment'), `, ${previous[0] .performedDate}: ${previous.map((s) => `${s.weight} lb × ${s.reps}`).join(', ')}`) : h('p', { class: 'note' }, 'No earlier comparable sets on this equipment. Establish a comfortable baseline.'),
     h('div', { class: 'set-head', 'aria-hidden': 'true' }, h('span', null, 'Set'), h('span', null, bw ? '' : ex.loadType === 'assisted' ? 'Assist (lb)' : ex.loadType === 'weighted' ? 'Added (lb)' : 'Weight (lb)'), h('span', null, 'Reps'), h('span', null, '')),
     h('div', { class: 'sets' }, rows),
     previousVariants.length ? h('details', { class: 'historical-variants' }, h('summary', null, 'Earlier records on different equipment'), h('p', { class: 'note' }, 'These records were already stored under this plan slot. Their original exercise has been preserved.'), previousVariants.map((s) => h('p', null, `${exerciseName(s.exerciseId)}: ${s.weight} lb × ${s.reps}`))) : null,
@@ -411,7 +415,7 @@ function setRow(o
         o.onDraft?.(w, r);
         void persist({ weight: v });
       } });
-  const reps = stepper({ value: r, step: 1, min: 0, label: `Set ${o.label} reps`, onChange: (v) => {
+  const reps = stepper({ value: r, step: 1, min: 1, label: `Set ${o.label} reps`, onChange: (v) => {
     r = v;
     o.onDraft?.(w, r);
     void persist({ reps: v });
