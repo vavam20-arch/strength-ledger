@@ -721,3 +721,74 @@ html [hidden] { display: none; }
 @media (forced-colors: active) {
   .plate-edge, .check.on, .day.sel { forced-color-adjust: none; }
 }
+
+/* Focused logbook revision: sticky navigation and a quieter working plane. */
+:root { --text-md: 1rem; --text-sm: 0.875rem; --rail-w: 14rem; }
+.tabbar a[aria-current='page'] { color: var(--color-focus); }
+.tabbar a[aria-current='page'] svg { stroke-width: 2.4; }
+.brand { font: 750 var(--text-lg)/1 var(--font-text); letter-spacing: -0.04em; }
+.hero-title, .wr-name, .workout-head h1 { font-family: var(--font-text); font-weight: 750; letter-spacing: -0.04em; }
+.target { font-family: var(--font-text); font-weight: 750; letter-spacing: -0.04em; font-size: 2.25rem; }
+.row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.workout-toolbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 3.25rem); z-index: calc(var(--z-sticky) - 1); display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; background: var(--color-ground); border-bottom: 1px solid var(--color-rule); }
+.workout-toolbar .btn { min-height: var(--control-h-touch); }
+.workout-head { padding-bottom: var(--space-2); }
+.workout-head > .back { display: none; }
+.workout-layout { display: grid; min-width: 0; gap: var(--space-8); }
+.workout-lifts { min-width: 0; display: grid; gap: var(--space-6); align-content: start; }
+.workout-overview { display: none; }
+.slot, .completed-lift { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 8rem); }
+.check.on { background: var(--color-good-soft); border-color: var(--color-good); color: var(--color-good); }
+.completed-lift { border-top: 1px solid var(--color-rule); }
+.completed-lift > summary { display: flex; align-items: center; gap: var(--space-3); min-height: 5rem; padding: var(--space-3) 0; cursor: pointer; list-style: none; }
+.completed-lift > summary::-webkit-details-marker { display: none; }
+.completed-lift > summary > span:nth-child(2) { display: grid; gap: var(--space-1); min-width: 0; flex: 1; }
+.completed-lift > summary .muted { font-size: var(--text-sm); }
+.completed-lift > summary::after { content: '+'; color: var(--color-text-muted); font-size: var(--text-xl); }
+.completed-lift[open] > summary::after { content: '−'; }
+.complete-check { color: var(--color-good); background: var(--color-good-soft); border-radius: 50%; width: 2rem; height: 2rem; display: grid; place-items: center; flex-shrink: 0; }
+.completed-lift .slot { border-top: 0; }
+.rest-timer { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-rule); border-radius: var(--radius-control); background: var(--color-surface); }
+.rest-timer strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.timer-label { color: var(--color-text-muted); font-size: var(--text-sm); margin-right: auto; }
+.rest-timer .btn { padding-inline: var(--space-3); }
+.exercise-context { border-top: 1px solid var(--color-rule); padding-top: var(--space-3); }
+.exercise-context > summary, .chart-data > summary { cursor: pointer; min-height: var(--control-h-touch); display: flex; align-items: center; color: var(--color-text-muted); font-size: var(--text-sm); }
+.exercise-context .segs { margin-block: var(--space-3); }
+.exercise-note { font: inherit; width: 100%; min-height: 5rem; border: 1px solid var(--color-border-input); border-radius: var(--radius-control); padding: var(--space-3); background: var(--color-surface); color: var(--color-text); resize: vertical; }
+.progress-tabs { display: flex; gap: var(--space-5); border-bottom: 1px solid var(--color-rule); }
+.progress-tabs .btn { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding-inline: 0; }
+.progress-tabs .selected { border-bottom-color: var(--color-text); color: var(--color-text); font-weight: 700; }
+.body-content { display: grid; gap: var(--space-6); }
+.chart-data { margin-block: var(--space-2); max-width: 100%; overflow-x: auto; }
+.chart-data .ex-table { min-width: 16rem; }
+.ex-meta { display: block; font-size: var(--text-sm); }
+.cardio-progress { display: grid; gap: var(--space-4); }
+.cardio-chart { max-width: 40rem; }
+.cardio-chart svg { width: 100%; height: auto; }
+.cardio-easy { fill: var(--color-focus); }
+.cardio-hard { fill: var(--color-warn); }
+.cardio-unknown { fill: var(--color-text-subtle); }
+.adjust-choice { display: flex; align-items: center; min-height: var(--control-h-touch); gap: var(--space-3); padding-block: var(--space-2); border-bottom: 1px solid var(--color-rule); }
+.adjust-choice input { width: 1.25rem; height: 1.25rem; accent-color: var(--color-focus); }
+.adjust-choice span span { display: block; font-size: var(--text-sm); }
+.week-adjust { justify-self: start; }
+.exercise-results { min-width: 0; }
+.exercise-results .hist-row { gap: var(--space-4); }
+.exercise-results .hist-row > span { min-width: 0; }
+.exercise-results .mono { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.historical-variants { padding: var(--space-3); border: 1px solid var(--color-warn); border-radius: var(--radius-control); }
+@media (min-width: 64rem) {
+  .tabbar a[aria-current='page'] { background: var(--color-fill); }
+  .main[data-view='workout'] > * { max-width: 72rem; }
+  .workout-toolbar { top: 0; }
+  .workout-layout { grid-template-columns: minmax(0, 1fr) 16rem; gap: var(--space-10); }
+  .workout-overview { display: grid; align-content: start; gap: var(--space-3); position: sticky; top: 5rem; align-self: start; }
+  .workout-overview h2 { font-size: var(--text-lg); }
+  .overview-row { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; min-height: var(--control-h-touch); background: none; border: 0; border-bottom: 1px solid var(--color-rule); text-align: left; font-size: var(--text-sm); }
+  .overview-row span:last-child { white-space: nowrap; }
+  .body-content .body-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .body-content .body-top .spark { grid-column: 1 / -1; grid-row: auto; }
+}
+@media (max-width: 25rem) { .completed-lift > summary > .muted { display: none; } .rest-timer { gap: var(--space-2); } .rest-timer .timer-label { width: 100%; } }

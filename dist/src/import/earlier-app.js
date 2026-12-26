@@ -5,44 +5,44 @@
 // - Assisted exercises: `load` is the assistance.
 // - The plan itself (targets, rep ranges) is not in the export; only what was performed.
 
-                                                                                            
+
 import { slugify } from './catalog.js';
 import { sha256Hex } from './xlsx.js';
 import { localDate,                                     } from './types.js';
 
-                  
-             
-                    
-                     
-                       
-                              
-                                
-                    
-               
-               
-                     
-                     
-                    
- 
-                      
-             
-               
-                     
-                             
-                            
-                           
-                            
-                
-                    
-                 
- 
-                     
-                     
-                         
-                                               
-                                         
-                                          
- 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /** Timestamps without a zone ("2026-08-28 00:38:07") were written in UTC by the earlier app. */
 export const toUtcIso = (s        )         => {
@@ -62,14 +62,14 @@ export const ACTIVITY_NAMES                         = {
   Row: 'Rowing',
 };
 
-                                    
-                                                                                                              
-                                
-                                                                                            
-                          
-                                                                              
-                              
- 
+
+
+
+
+
+
+
+
 
 const n = (v         )                => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 

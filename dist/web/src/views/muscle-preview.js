@@ -1,4 +1,4 @@
-                                                                    
+
 import { muscleLabel } from '../../../src/trends.js';
 import { fmtNum, h, icon, sheet } from '../ui.js';
 

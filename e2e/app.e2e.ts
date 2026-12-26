@@ -102,7 +102,7 @@ after(async () => {
 });
 
 test('the week board loads with a suggested workout and fits the iPhone screen', async () => {
-  assert.match((await phone.locator('h1').textContent()) ?? '', /Week of Nov 2/);
+  assert.match((await phone.locator('h1').textContent()) ?? '', /Your training week/);
   await phone.locator('.hero-card').waitFor();
   assert.equal(await phone.locator('.week-row').count(), 6);
   assert.ok(await noSideScroll(phone), 'no sideways scrolling');
@@ -111,7 +111,7 @@ test('the week board loads with a suggested workout and fits the iPhone screen',
 
 test('logging sets: one tap, done as planned, edited reps, extra set; saved through a reload', async () => {
   await phone.locator('.hero-card').click();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   const first = phone.locator('.slot').first();
   const firstName = await first.locator('h2').textContent();
   // No history on this device yet: the chest press asks for a baseline weight.
@@ -124,6 +124,7 @@ test('logging sets: one tap, done as planned, edited reps, extra set; saved thro
   await first.getByRole('button', { name: 'Log set 2' }).click();
   await first.getByRole('button', { name: 'Log set 3' }).click();
   await phone.waitForFunction(() => document.querySelectorAll('.slot')[0]?.querySelectorAll('.check.on').length === 3);
+  await phone.locator('.completed-lift').first().locator('summary').click();
   await first.getByRole('button', { name: 'Extra set' }).click();
   await first.getByRole('button', { name: 'Log set +1' }).click();
   await phone.waitForFunction(() => document.querySelectorAll('.slot')[0]?.querySelectorAll('.check.on').length === 4);
@@ -138,7 +139,7 @@ test('logging sets: one tap, done as planned, edited reps, extra set; saved thro
   await shot(phone, '02-workout');
 
   await phone.reload();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   assert.equal(await phone.locator('.slot').first().locator('h2').textContent(), firstName);
   assert.equal(await phone.locator('.slot').first().locator('.check.on').count(), 4);
   const sets = await allIn<{ kind: string; reps: number; slotKey: string }>(phone, 'sets');
@@ -152,10 +153,10 @@ test('works with no signal: the app reopens from the offline cache and still sav
   await phone.waitForFunction(() => navigator.serviceWorker?.controller != null || navigator.serviceWorker.ready.then(() => true));
   await phone.evaluate(() => navigator.serviceWorker.ready);
   await phone.reload(); // now controlled by the service worker
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   await phoneCtx.setOffline(true);
   await phone.reload();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   const third = phone.locator('.slot').nth(2);
   await third.getByRole('button', { name: 'Log set 1' }).click();
   await third.getByRole('button', { name: 'Set 1 logged; tap to undo' }).waitFor();
@@ -286,7 +287,7 @@ test('the earlier app’s open Upper B is listed so it can be finished', async (
   await phone.goto(server.url + '/#train');
   await phone.getByText('Open from your previous plan').waitFor();
   await phone.locator('.week-row', { hasText: 'Open' }).first().click();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   await shot(phone, '07-legacy-open');
   // Imported weights make the chest press a loaded exercise, even if it was first shown before the import arrived.
   assert.equal(await phone.locator('.slot', { hasText: 'Seated Chest Press' }).getByText('Bodyweight').count(), 0);
@@ -306,7 +307,7 @@ test('targets on a new workout use the imported history', async (t) => {
   await phone.emulateMedia({ colorScheme: 'light' });
   const row = phone.locator('.week-row').filter({ hasNotText: /Done|\d+\/\d+/ }).first();
   await row.click();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   const withTargets = await phone.locator('.slot .target').count();
   assert.ok(withTargets >= 3, `expected targets, found ${withTargets}`);
   await phone.locator('.why summary').first().click();
@@ -318,10 +319,10 @@ test('a new week starts empty on Monday', async () => {
   await phone.goto(server.url + '/#train');
   await phone.reload();
   await phone.waitForSelector('h1');
-  assert.match((await phone.locator('h1').textContent()) ?? '', /Week of Nov 9/);
+  assert.match((await phone.locator('h1').textContent()) ?? '', /Your training week/);
   assert.equal(await phone.locator('.week-pct').textContent(), '0%');
   assert.match((await phone.locator('.week-line').textContent()) ?? '', /^0 of 83 sets0 of 6 workouts6 days left/);
-  assert.match((await phone.locator('.week-pace').textContent()) ?? '', /83 sets left: about 12 a day/);
+  assert.match((await phone.locator('.week-pace').textContent()) ?? '', /83 planned sets remain across 7 days including today/);
 });
 
 test('cardio: log a stair climber session from Train, see it in History, then fix it', async () => {
@@ -372,8 +373,8 @@ test('body tab shows a strength trend for each muscle group, priorities first', 
   await arms.getByRole('button', { name: /^Biceps:/ }).click();
   const biceps = phone.getByRole('dialog', { name: 'Biceps' });
   await biceps.getByRole('heading', { name: 'Weekly sets' }).waitFor();
-  assert.ok((await biceps.locator('.ex-table tbody tr').count()) >= 2, 'biceps exercises listed');
-  assert.match((await biceps.locator('.ex-table tbody tr').first().locator('td').first().textContent()) ?? '', /\d+ × \d+est\. \d+/);
+  assert.ok((await biceps.locator('.ex-table').last().locator('tbody tr').count()) >= 2, 'biceps exercises listed');
+  assert.match((await biceps.locator('.ex-table').last().locator('tbody tr').first().locator('td').first().textContent()) ?? '', /\d+ × \d+est\. \d+/);
   const bars = await biceps.locator('.vol svg').boundingBox();
   await phone.mouse.click(bars!.x + bars!.width * 0.3, bars!.y + bars!.height / 2);
   assert.match((await biceps.locator('.readout').last().textContent()) ?? '', /sets\/wk/);
@@ -381,7 +382,7 @@ test('body tab shows a strength trend for each muscle group, priorities first', 
   await shot(phone, '10b-biceps');
   await biceps.getByRole('button', { name: 'Done' }).click();
   await phone.getByRole('button', { name: '1 yr' }).click();
-  await phone.getByText(/How much stronger each area is than Nov/).waitFor();
+  await phone.getByText(/A relative performance index since Nov/).waitFor();
   await phone.getByRole('button', { name: '3 mo' }).click();
   await phone.waitForFunction(() => document.querySelector('.strength-head .seg.on')?.textContent === '3 mo');
   const box = await phone.locator('.trend svg').first().boundingBox();
@@ -393,8 +394,9 @@ test('legs: swap leg press for a back squat; the target comes from the old Fitbo
   if (!existsSync(FITBOD)) return t.skip('private exports not present');
   await phone.goto(server.url + '/#train');
   await phone.locator('.week-row', { hasText: 'Legs A' }).click();
-  await phone.waitForSelector('.slot');
-  await phone.getByRole('button', { name: 'Swap Leg Press' }).click();
+  await phone.waitForSelector('.slot:visible');
+  await phone.getByRole('button', { name: 'Options for Leg Press' }).click();
+  await phone.getByRole('button', { name: 'Swap equipment', exact: true }).click();
   const picker = phone.getByRole('dialog', { name: 'Swap Leg Press' });
   const first = picker.locator('.pick').first();
   assert.match((await first.textContent()) ?? '', /Quads, same main muscle/);
@@ -412,7 +414,8 @@ test('legs: swap leg press for a back squat; the target comes from the old Fitbo
   const added = phone.locator('.slot', { hasText: 'Dumbbell Goblet Squat' });
   await added.waitFor();
   assert.match((await added.locator('.slot-plan').textContent()) ?? '', /3 sets of 8–12/);
-  await added.getByRole('button', { name: 'Done as planned' }).click();
+  await added.getByRole('button', { name: 'Log remaining sets' }).click();
+  await phone.getByRole('button', { name: 'Confirm logged sets' }).click();
   await phone.waitForFunction(() => [...document.querySelectorAll('.slot')].some((s) => s.textContent?.includes('Goblet') && s.querySelectorAll('.check.on').length === 3));
   assert.match((await phone.locator('.workout-progress').textContent()) ?? '', /0\/13 this workout/);
 });
@@ -426,7 +429,7 @@ test('programs: deload week is lighter and leaves no mark on later targets', asy
   await phone.locator('.program-line', { hasText: 'Deload week, lighter on purpose' }).waitFor();
   assert.equal(await phone.locator('.week-list').first().locator('.week-row').count(), 6);
   await phone.locator('.week-row', { hasText: 'Pull A' }).click();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   const lat = phone.locator('.slot', { hasText: 'Lat Pulldown' });
   assert.match((await lat.locator('.slot-plan').textContent()) ?? '', /2 sets of 6–10/);
   assert.match((await lat.textContent()) ?? '', /Deload/);
@@ -434,7 +437,8 @@ test('programs: deload week is lighter and leaves no mark on later targets', asy
   await lat.locator('.why summary').click();
   const normal = Number(/than this week's target \((\d+(?:\.\d+)?) lb\)/.exec((await lat.locator('.why').textContent()) ?? '')?.[1]);
   assert.ok(deloadWeight < normal && deloadWeight >= normal * 0.85, `deload ${deloadWeight} vs normal ${normal}`);
-  await lat.getByRole('button', { name: 'Done as planned' }).click();
+  await lat.getByRole('button', { name: 'Log remaining sets' }).click();
+  await phone.getByRole('button', { name: 'Confirm logged sets' }).click();
   await phone.waitForFunction(() => [...document.querySelectorAll('.slot')].some((s) => s.textContent?.includes('Lat Pulldown') && s.querySelectorAll('.check.on').length === 2));
   await shot(phone, '12-deload');
 
@@ -449,7 +453,7 @@ test('programs: deload week is lighter and leaves no mark on later targets', asy
   assert.equal(await phone.locator('.barbell .plate').count(), 4);
   await shot(phone, '13-upper-lower');
   await phone.locator('.week-row', { hasText: 'Upper Heavy' }).click();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   const lat2 = phone.locator('.slot', { hasText: 'Lat Pulldown' });
   const w2 = Number(await lat2.getByRole('textbox', { name: 'Set 1 weight' }).inputValue());
   assert.ok(w2 > deloadWeight, `after deload: ${w2} should be above the deload weight ${deloadWeight}`);
@@ -514,7 +518,7 @@ test('how to: the RDL card shows cues offline-ready and plays the demo inside th
       : r.fulfill({ status: 200, contentType: 'text/html', body: '<p>player</p>' }));
   await phone.goto(server.url + '/#train');
   await phone.locator('.week-row', { hasText: 'Legs B' }).click();
-  await phone.waitForSelector('.slot');
+  await phone.waitForSelector('.slot:visible');
   assert.equal(await phone.locator('.slot .howto-link').count(), await phone.locator('.slot').count(), 'every exercise has a How to button');
   await phone.getByRole('button', { name: 'How to do Romanian Deadlift' }).click();
   const dialog = phone.getByRole('dialog', { name: 'Romanian Deadlift' });
@@ -552,15 +556,16 @@ test('muscles up next is read-only and follows the swapped, remaining plan offli
     await dialog.waitFor({ state: 'hidden' });
 
     await previewPhone.goto(server.url + '/#start/pull-a');
+    await previewPhone.getByRole('button', { name: 'Options for Machine Rear Delt Fly' }).click();
+    await previewPhone.getByRole('button', { name: 'Swap equipment', exact: true }).click();
+    await previewPhone.getByRole('dialog', { name: 'Swap Machine Rear Delt Fly' }).getByRole('button', { name: /^Cable Face Pull/ }).click();
+    await previewPhone.getByRole('heading', { name: 'Cable Face Pull' }).waitFor();
     const first = previewPhone.locator('.slot').first();
     const weight = first.getByRole('textbox', { name: 'Set 1 weight' });
     await weight.fill('150');
     await weight.press('Enter');
     await first.getByRole('button', { name: 'Log set 1' }).click();
     await first.getByRole('button', { name: 'Set 1 logged; tap to undo' }).waitFor();
-    await previewPhone.getByRole('button', { name: 'Swap Machine Rear Delt Fly' }).click();
-    await previewPhone.getByRole('dialog', { name: 'Swap Machine Rear Delt Fly' }).getByRole('button', { name: /^Cable Face Pull/ }).click();
-    await previewPhone.getByRole('heading', { name: 'Cable Face Pull' }).waitFor();
     await previewPhone.goto(server.url + '/#train');
     await opener.waitFor();
     await previewPhone.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -577,6 +582,32 @@ test('muscles up next is read-only and follows the swapped, remaining plan offli
   } finally {
     await ctx.close();
   }
+});
+
+test('focused workout: drafts survive reload, equipment locks after logging, sticky navigation stays reachable', async () => {
+  const [ctx, page] = await newDevice('phone');
+  try {
+    await page.goto(server.url + '/#start/pull-a');
+    const first = page.locator('.slot').first();
+    const weight = first.getByRole('textbox', { name: 'Set 2 weight' });
+    await weight.fill('145'); await weight.press('Tab');
+    await page.waitForTimeout(200);
+    await page.reload(); await page.waitForSelector('.slot:visible');
+    assert.equal(await first.getByRole('textbox', { name: 'Set 2 weight' }).inputValue(), '145');
+    await first.getByRole('textbox', { name: 'Set 1 weight' }).fill('150');
+    await first.getByRole('textbox', { name: 'Set 1 weight' }).press('Tab');
+    await first.getByRole('button', { name: 'Log set 1', exact: true }).click();
+    await first.getByRole('button', { name: 'Set 1 logged; tap to undo' }).waitFor();
+    await page.getByRole('button', { name: /^Options for / }).first().click();
+    assert.equal(await page.getByRole('button', { name: 'Swap equipment', exact: true }).isDisabled(), true);
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    await page.locator('.slot').last().scrollIntoViewIfNeeded();
+    const back = page.getByRole('navigation', { name: 'Workout navigation' }).getByRole('link', { name: 'Training week' });
+    const box = await back.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y < 180, 'sticky return remains in the viewport');
+    await back.click(); await page.locator('.hero-card').waitFor();
+    assert.ok(await noSideScroll(page));
+  } finally { await ctx.close(); }
 });
 
 test('no errors in the browser console', () => {

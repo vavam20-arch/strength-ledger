@@ -4,15 +4,15 @@
 import { get, getAll, getLocal, setLocal, write, count } from './db.js';
 import { applyRemote, emit } from './store.js';
 import { toChange, newSyncKey,                   } from '../../src/sync/protocol.js';
-                                                                   
 
-                                                                                              
-                             
-                   
-                  
-                          
-                         
- 
+
+
+
+
+
+
+
+
 
 let status             = { state: 'not-set-up', pending: 0, lastSync: null, message: null };
 let running                       = null;

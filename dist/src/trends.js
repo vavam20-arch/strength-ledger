@@ -9,7 +9,7 @@
 import { MUSCLES } from './import/catalog.js';
 import { estimate } from './engine.js';
 
-                                                                 
+
 export const GROUPS          = ['Chest', 'Back', 'Delts', 'Arms', 'Legs'];
 /** The user's priorities (27 Oct 2026). */
 export const PRIORITY          = ['Back', 'Delts', 'Chest'];
@@ -65,42 +65,42 @@ export const groupOf = (name        )               => {
   return m ? GROUP_OF[m] ?? null : null;
 };
 
-                           
-                     
-               
-                             
-                 
-               
- 
 
-                             
-                
-              
-                
-                                                                                                     
-                
- 
 
-                                
-                     
-               
-               
-                
-                    
-               
-                   
-                                             
-                                            
-                    
- 
 
-                             
-               
-                       
-                           
-               
-                             
- 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /** Sets that can be scored: loaded (not assisted or bodyweight-only) and 1–20 reps. */
 export const scorable = (s          )          => s.weight > 0 && s.reps >= 1 && s.reps <= 20 && !/assist/i.test(s.name);
@@ -121,10 +121,10 @@ const median = (xs          )         => {
   return s.length % 2 ? s[m]  : (s[m - 1]  + s[m] ) / 2;
 };
 
-                     
-                                                                                              
-                                                    
- 
+
+
+
+
 
 /** Each exercise's best set (by estimate) in each window. */
 function bestTable(sets            , wins                                       )            {
@@ -220,10 +220,10 @@ export const GROUP_MUSCLES                          = {
 export const MUSCLE_LABEL                         = { Back: 'Lats & upper back' };
 export const muscleLabel = (m        )         => MUSCLE_LABEL[m] ?? m;
 
-                                                                
-                 
-               
- 
+
+
+
+
 
 /** Strength index per muscle, from the exercises whose main muscle it is. */
 export function muscleTrends(sets            , wins                                       , opts                                          = {})                {
@@ -244,18 +244,18 @@ export function muscleShare(name        , muscle        )         {
   return primaryMuscle(name) === muscle ? 1 : 0;
 }
 
-                            
-               
-               
- 
-                              
-                
-              
-                                                                       
-                  
-                                                         
-                                              
- 
+
+
+
+
+
+
+
+
+
+
+
+
 
 /** Weekly sets for a muscle in each window: every completed work set, assisted and bodyweight ones included. */
 export function weeklyVolume(sets             , wins                                       , muscle        , daysPerWin        )                {

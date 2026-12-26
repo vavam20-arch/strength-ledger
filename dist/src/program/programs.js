@@ -204,7 +204,7 @@ export const allProgramExerciseIds = ()           => [...new Set(PROGRAMS.flatMa
 
 // ---------- regions: what a workout trains, so back-to-back days differ ----------
 
-                                              
+
 const REGION_OF                         = {
   Chest: 'push', 'Front delts': 'push', 'Side delts': 'push', Triceps: 'push',
   Back: 'pull', Traps: 'pull', 'Rear delts': 'pull', Biceps: 'pull', 'Lower back': 'pull',
@@ -225,12 +225,12 @@ export function regionsOf(t                 , nameOf                        )   
 
 // ---------- the block schedule ----------
 
-                        
-                                 
-                
-                    
-                
- 
+
+
+
+
+
+
 
 /** Agreed 16 Nov 2026: finish PPL, deload over Thanksgiving week, Upper/Lower strength, then Arnold. */
 export const DEFAULT_SCHEDULE          = [
@@ -240,16 +240,16 @@ export const DEFAULT_SCHEDULE          = [
   { start: '2026-12-28', programId: ARNOLD.id, weeks: 4 },
 ];
 
-                           
-                   
-               
-                                                                                   
-               
-                                                                                   
-                   
-                                                
-                     
- 
+
+
+
+
+
+
+
+
+
+
 
 const weeksBetween = (a        , b        )         => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / (7 * 86_400_000));
 

@@ -1,7 +1,7 @@
 // History tab: month calendar; pick a day to see its workouts and sets; tap an exercise to correct its sets.
 
 import { fill, fmtNum, h, icon, sheet, stepper, toast } from '../ui.js';
-import { exerciseFor, plateOf, workoutName,            } from '../coach.js';
+import { exerciseFor, exerciseName, plateOf, workoutName,            } from '../coach.js';
 import { cardioBetween, getSession, remove, setsBetween, update,                             } from '../store.js';
 import { addDays, longDate, monthTitle, parseIso, today, toIso } from '../dates.js';
 import { syncSoon } from '../sync-client.js';
@@ -9,6 +9,8 @@ import { cardioSheet, formatCardio } from './cardio.js';
 
 let month = today().slice(0, 7);
 let selected = today();
+let searchQuery = '';
+let searchVersion = 0;
 
 export async function renderHistory(root             )                {
   const first = `${month}-01`;
@@ -55,18 +57,39 @@ export async function renderHistory(root             )                {
     void renderHistory(root);
   };
 
+  const search = h('input', { type: 'search', class: 'search', placeholder: 'Search an exercise across your history', 'aria-label': 'Search exercise history', value: searchQuery });
+  const results = h('section', { class: 'exercise-results', 'aria-live': 'polite' });
+  const calendar = h('div', { class: 'cols history' },
+    h('section', { class: 'col', 'aria-label': 'Calendar' },
+      h('div', { class: 'cal-head' },
+        h('button', { class: 'icon-btn', 'aria-label': 'Previous month', onclick: () => shift(-1) }, icon('back')),
+        h('h2', null, monthTitle(first)),
+        h('button', { class: 'icon-btn flip', 'aria-label': 'Next month', disabled: month >= today().slice(0, 7), onclick: () => shift(1) }, icon('back'))),
+      h('div', { class: 'calendar', role: 'group', 'aria-label': monthTitle(first) }, cells)),
+    await dayDetail(selected, sets.filter((s) => s.performedDate === selected), cardio.filter((c) => c.date === selected), () => void renderHistory(root)));
+  let timer                               ;
+  const drawSearch = async () => {
+    const version = ++searchVersion;
+    const q = searchQuery.trim().toLowerCase(); calendar.hidden = !!q; results.hidden = !q;
+    if (!q) { fill(results); return; }
+    fill(results, h('p', { class: 'muted' }, 'Searching saved exercise records…'));
+    const rows = (await setsBetween('1900-01-01', today())).filter((s) => s.completed && exerciseName(s.exerciseId, s.original?.['exercise']                      ).toLowerCase().includes(q));
+    if (version !== searchVersion) return;
+    const groups = new Map                  ();
+    for (const set of rows) { const key = `${set.performedDate}|${set.exerciseId}|${set.sessionId}`; groups.set(key, [...(groups.get(key) ?? []), set]); }
+    const matches = [...groups.values()].sort((a, b) => b[0] .performedDate.localeCompare(a[0] .performedDate));
+    fill(results, h('h2', null, 'Exercise history'), h('p', { class: 'note' }, `${matches.length} matching sessions. Equipment histories stay separate. Showing the latest 100.`),
+      matches.length ? matches.slice(0, 100).map((list) => h('button', { class: 'hist-row', onclick: () => editSets(exerciseName(list[0] .exerciseId), list, () => void drawSearch()) },
+        h('span', null, exerciseName(list[0] .exerciseId), h('span', { class: 'muted ex-meta' }, `${longDate(list[0] .performedDate)}${list[0] .exerciseId.startsWith('fitbod-') ? ', Fitbod equipment' : ''}`)),
+        h('span', { class: 'mono' }, list.map((s) => `${fmtNum(s.weight)} × ${s.reps}`).join(', ')))) : h('p', { class: 'empty' }, 'No matching exercise records.'));
+  };
+  search.addEventListener('input', () => { searchQuery = search.value; clearTimeout(timer); searchVersion++; timer = setTimeout(() => void drawSearch(), 180); });
   fill(
     root,
     h('header', { class: 'page-head' }, h('h1', null, 'History')),
-    h('div', { class: 'cols history' },
-    h('section', { class: 'col', 'aria-label': 'Calendar' },
-    h('div', { class: 'cal-head' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Previous month', onclick: () => shift(-1) }, icon('back')),
-      h('h2', null, monthTitle(first)),
-      h('button', { type: 'button', class: 'icon-btn flip', 'aria-label': 'Next month', disabled: month >= today().slice(0, 7), onclick: () => shift(1) }, icon('back'))),
-    h('div', { class: 'calendar', role: 'group', 'aria-label': monthTitle(first) }, cells)),
-    await dayDetail(selected, sets.filter((s) => s.performedDate === selected), cardio.filter((c) => c.date === selected), () => void renderHistory(root))),
+    search, results, calendar,
   );
+  await drawSearch();
 }
 
 async function dayDetail(day        , sets          , cardio             , refresh            )                       {

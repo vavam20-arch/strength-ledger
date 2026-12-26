@@ -1,17 +1,17 @@
 // In-memory record store with idempotent merge. The app will back this with IndexedDB + sync;
 // the merge rule (records keyed by stable IDs, never by content) is the same.
 
-                                                                                                      
-                                               
 
-                        
-                                 
-                              
-                                   
-                                    
-                                         
-                                                             
- 
+
+
+
+
+
+
+
+
+
+
 
 export const emptyStore = ()        => ({
   sessions: new Map(),
@@ -22,10 +22,10 @@ export const emptyStore = ()        => ({
   imports: new Map(),
 });
 
-                              
-                                
-                                         
- 
+
+
+
+
 
 /** Adds records whose IDs are new; never overwrites or duplicates existing records. */
 export function mergeImport(store       , r              )              {

@@ -6,7 +6,7 @@ import { getStatus, startSync, type SyncStatus } from './sync-client.ts';
 import { maybeDailyBackup } from './backup.ts';
 import { loadAppearance } from './theme.ts';
 import { renderTrain } from './views/train.ts';
-import { renderWorkout, startSession } from './views/workout.ts';
+import { renderWorkout, startSession, prepareWorkoutVisit } from './views/workout.ts';
 import { renderHistory } from './views/history.ts';
 import { renderBody } from './views/body.ts';
 import { renderMore } from './views/more.ts';
@@ -26,6 +26,7 @@ function route(): Route {
   return { name: 'train' };
 }
 
+let lastRoute = '';
 let rendering = false;
 let queued = false;
 async function render(): Promise<void> {
@@ -42,13 +43,17 @@ async function render(): Promise<void> {
       return;
     }
     const r = route();
-    for (const a of tabs.querySelectorAll('a')) a.setAttribute('aria-current', String(a.dataset['tab'] === (r.name === 'workout' ? 'train' : r.name)));
+    for (const a of tabs.querySelectorAll('a')) a.setAttribute('aria-current', a.dataset['tab'] === (r.name === 'workout' ? 'train' : r.name) ? 'page' : 'false');
     main.dataset['view'] = r.name;
-    if (r.name === 'workout') await renderWorkout(main, r.id!);
+    if (r.name === 'workout') {
+      if (lastRoute !== `workout:${r.id}`) prepareWorkoutVisit(r.id!);
+      await renderWorkout(main, r.id!);
+    }
     else if (r.name === 'history') await renderHistory(main);
     else if (r.name === 'body') await renderBody(main);
     else if (r.name === 'more') await renderMore(main);
     else await renderTrain(main);
+    lastRoute = `${r.name}:${r.id ?? ''}`;
   } catch (e) {
     fill(main, h('div', { class: 'card' }, h('h2', null, 'This screen didn’t load'), h('p', null, (e as Error).message), h('p', { class: 'note' }, 'Your saved data is not affected. Try again, or reload the app.')));
     console.error(e);

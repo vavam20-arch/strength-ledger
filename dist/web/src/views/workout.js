@@ -6,13 +6,26 @@ import { exerciseFor, exerciseName, planFor, plateOf, sessionSlots, slotsFromSet
 import { getSession, pendingIds, save, setsForSession, update,                                               } from '../store.js';
 import { longDate, relativeDay, today, weekKey } from '../dates.js';
 import { MUSCLES, slugify } from '../../../src/import/catalog.js';
-                                                            
+
+import { getLocal, setLocal } from '../db.js';
+import { completedWork, draftKey, equipmentLocked, nextUnfinished, slotSets,               } from '../workout-state.js';
+import { restTimer, startRest } from '../rest-timer.js';
 import { syncSoon } from '../sync-client.js';
 import { howToFor } from '../../../src/program/howto.js';
 import { openHowTo } from './howto.js';
 
 const logDates = new Map                ();
 const extraRows = new Map                ();
+const drafts = new Map                  ();
+const hydrated = new Set        ();
+const expanded = new Set        ();
+const visited = new Set        ();
+export function prepareWorkoutVisit(id        )       { visited.delete(id); }
+let draftWrite                = Promise.resolve();
+function persistDraft(id        )       {
+  const snapshot = Object.fromEntries([...drafts].filter(([k]) => k.startsWith(id + '|')));
+  draftWrite = draftWrite.then(() => setLocal('workout-drafts:' + id, snapshot)).catch(() => toast('Draft could not be saved. Please log the set before leaving.'));
+}
 
 const DECISION_LABEL                         = {
   'build-reps': 'Add reps',
@@ -69,12 +82,17 @@ export async function renderWorkout(root             , id        )              
     return;
   }
   const sets = await setsForSession(id);
+  if (!hydrated.has(id)) {
+    for (const [key, value] of Object.entries(await getLocal                          ('workout-drafts:' + id, {}))) drafts.set(key, value);
+    hydrated.add(id);
+  }
   const pending = await pendingIds();
   const isProgram = sess.programId != null && !!workoutByKey(sess.template);
   const slots = isProgram ? sessionSlots(sess) : slotsFromSets(sets);
   const logDate = logDates.get(id) ?? today();
   const tmpl = workoutByKey(sess.template);
-  const legDay = /^legs/.test(sess.template);
+  const legDay = plateOf(sess.template) === 'legs';
+  const locked = equipmentLocked(sets);
 
   // Fill in targets for slots that have none yet (a swap or an added exercise from another device).
   if (isProgram) {
@@ -87,7 +105,10 @@ export async function renderWorkout(root             , id        )              
     }
   }
 
-  const rerender = () => void renderWorkout(root, id);
+  const rerender = () => {
+    const y = window.scrollY;
+    void renderWorkout(root, id).then(() => window.scrollTo({ top: y, behavior: 'instant' }));
+  };
   const dateInput = h('input', {
     type: 'date',
     value: logDate,
@@ -109,7 +130,7 @@ export async function renderWorkout(root             , id        )              
   const header = h(
     'header',
     { class: 'page-head workout-head', 'data-plate': plateOf(sess.template) },
-    h('a', { class: 'back', href: '#train' }, icon('back'), 'Week'),
+    h('a', { class: 'back', href: '#train' }, icon('back'), 'Training week'),
     h('h1', null, workoutName(sess.template)),
     h('p', { class: 'muted workout-focus' }, isProgram ? tmpl?.focus ?? '' : 'From your previous plan'),
     wp && here
@@ -129,9 +150,22 @@ export async function renderWorkout(root             , id        )              
     body.push(await slotCard(sess, slot, i, slots, sets, pending, logDate, isProgram, rerender));
   }
 
+  const jump = (key        ) => {
+    expanded.add(id + '|' + key);
+    void renderWorkout(root, id).then(() => root.querySelector             (`[data-slot-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  };
+  const navigation = h('nav', { class: 'workout-toolbar', 'aria-label': 'Workout navigation' },
+    h('a', { class: 'btn', href: '#train' }, icon('back'), 'Training week'),
+    h('button', { class: 'btn', onclick: () => {
+      const picker = sheet('Session overview', h('div', { class: 'stack' }, slots.map((slot) => h('button', { class: 'pick', onclick: () => { picker.close(); jump(slot.key); } },
+        h('strong', null, exerciseName(slot.exerciseId)), h('span', { class: 'muted' }, `${completedWork(slotSets(sets, slot))}/${slot.sets || 'logged'} sets`)))));
+    } }, 'Exercises'));
+  const overview = h('aside', { class: 'workout-overview' }, h('h2', null, 'Session overview'), slots.map((slot) => h('button', { class: 'overview-row', onclick: () => jump(slot.key) },
+    h('span', null, exerciseName(slot.exerciseId)), h('span', { class: 'muted' }, `${completedWork(slotSets(sets, slot))}/${slot.sets || 'logged'}`))),
+    h('p', { class: 'note' }, locked ? 'Equipment is locked because logging has started. All sets stay with the equipment you selected.' : 'Choose equipment before logging. Choices lock after the first saved set.'));
   fill(root,
-    header,
-    ...body,
+    navigation, header, restTimer(),
+    h('div', { class: 'workout-layout' }, h('div', { class: 'workout-lifts' }, ...body), overview),
     h('div', { class: 'workout-end' },
     isProgram ? h('button', { class: 'btn wide', type: 'button', onclick: () => pickExercise('Add an exercise', null, async (exId) => addExercise(sess, exId).then(rerender)) }, icon('plus'), 'Add an exercise') : null,
     sess.status === 'open'
@@ -147,6 +181,11 @@ export async function renderWorkout(root             , id        )              
           rerender();
         } }, 'Reopen workout')),
   );
+  if (!visited.has(id)) {
+    visited.add(id);
+    const key = nextUnfinished(slots, sets);
+    if (key && sets.length) requestAnimationFrame(() => root.querySelector             (`[data-slot-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'start' }));
+  }
 }
 
 function kneeCheck(sess            , rerender            )              {
@@ -189,16 +228,23 @@ async function slotCard(
   const ex = await exerciseFor(slot.exerciseId);
   const howTo = howToFor(ex);
   const target = sess.targets?.[slot.key];
-  const mine = allSets.filter((s) => (isProgram ? s.slotKey === slot.key : (s.slotKey ?? s.exerciseId) === slot.key));
+  const mine = allSets.filter((s) => (isProgram ? s.slotKey === slot.key : (s.slotKey ?? s.exerciseId) === slot.key) && s.exerciseId === slot.exerciseId);
+  const previousVariants = allSets.filter((s) => s.slotKey === slot.key && s.exerciseId !== slot.exerciseId && s.completed);
+  const locked = equipmentLocked(allSets);
   const work = mine.filter((s) => s.kind === 'work');
   const extras = mine.filter((s) => s.kind === 'extra');
   const step = ex.equipment.step || 5;
   const bw = ex.loadType === 'bodyweight';
   const lastWeight = [...mine].sort((a, b) => b.order - a.order)[0]?.weight ?? target?.weight ?? 0;
-  const nextOrder = () => allSets.reduce((m, s) => Math.max(m, s.order), 0) + 1;
+  let order = allSets.reduce((m, s) => Math.max(m, s.order), 0);
+  const nextOrder = () => ++order;
   const key = `${sess.id}|${slot.key}`;
 
   const makeSet = async (kind                  , weight        , reps        ) => {
+    if (!Number.isFinite(weight) || weight < 0 || !Number.isFinite(reps) || reps < 1 || !Number.isInteger(reps)) throw new Error('Enter a valid weight and at least one whole repetition.');
+    const fresh = await getSession(sess.id);
+    const current = fresh ? sessionSlots(fresh).find((s) => s.key === slot.key) : null;
+    if (isProgram && current?.exerciseId !== slot.exerciseId) { rerender(); throw new Error('Equipment changed on another device. Review the exercise before logging.'); }
     await save        ('sets', {
       id: crypto.randomUUID(),
       sessionId: sess.id,
@@ -216,6 +262,7 @@ async function slotCard(
       source: 'app',
     });
     syncSoon();
+    startRest();
   };
 
   const rows                = [];
@@ -225,44 +272,67 @@ async function slotCard(
     // After a logged set, later sets start from the weight actually used.
     const tw = work.length ? work.at(-1) .weight : target?.weight ?? lastWeight;
     const tr = target?.reps[i] ?? target?.reps.at(-1) ?? slot.repMax;
-    rows.push(setRow({ ex, step, bw, label: String(i + 1), rec, weight: rec?.weight ?? tw, reps: rec?.reps ?? tr, pending, onLog: (w, r) => makeSet('work', w, r).then(rerender), rerender }));
+    const dk = draftKey(sess.id, slot.key, slot.exerciseId, 'work', i);
+    const draft = drafts.get(dk);
+    rows.push(setRow({ ex, step, bw, label: String(i + 1), rec, weight: rec?.weight ?? draft?.weight ?? tw, reps: rec?.reps ?? draft?.reps ?? tr, pending,
+      onDraft: (w, r) => { drafts.set(dk, { weight: w, reps: r }); persistDraft(sess.id); },
+      onLog: async (w, r) => { await makeSet('work', w, r); drafts.delete(dk); persistDraft(sess.id); rerender(); }, rerender }));
   }
   extras.forEach((rec, j) => rows.push(setRow({ ex, step, bw, label: `+${j + 1}`, rec, weight: rec.weight, reps: rec.reps, pending, onLog: () => Promise.resolve(), rerender })));
-  const draftExtras = extraRows.get(key) ?? 0;
+  const savedExtraCount = await getLocal        ('extra-rows:' + key, 0);
+  const draftExtras = extraRows.get(key) ?? savedExtraCount;
   for (let j = 0; j < draftExtras; j++) {
-    rows.push(setRow({ ex, step, bw, label: `+${extras.length + j + 1}`, rec: undefined, weight: lastWeight, reps: target?.reps.at(-1) ?? slot.repMax, pending, onLog: async (w, r) => {
-      extraRows.set(key, Math.max(0, (extraRows.get(key) ?? 1) - 1));
+    const dk = draftKey(sess.id, slot.key, slot.exerciseId, 'extra', extras.length + j);
+    const draft = drafts.get(dk);
+    rows.push(setRow({ ex, step, bw, label: `+${extras.length + j + 1}`, rec: undefined, weight: draft?.weight ?? lastWeight, reps: draft?.reps ?? target?.reps.at(-1) ?? slot.repMax, pending,
+    onDraft: (weight, reps) => { drafts.set(dk, { weight, reps }); persistDraft(sess.id); }, onLog: async (w, r) => {
       await makeSet('extra', w, r);
+      const left = Math.max(0, draftExtras - 1); extraRows.set(key, left);
+      await setLocal('extra-rows:' + key, left); drafts.delete(dk); persistDraft(sess.id);
       rerender();
     }, rerender }));
   }
 
-  const remaining = Math.max(0, planned - work.filter((s) => s.completed).length - (work.length - work.filter((s) => s.completed).length));
+  const remaining = Math.max(0, planned - work.length);
   const targetLine = target && (target.weight != null || bw) && target.reps.length
     ? bw ? `${repsText(target?.reps ?? [])} reps` : `${fmtLoad(ex, target?.weight ?? 0)} × ${repsText(target?.reps ?? [])}`
     : null;
   const doneAsPlanned = remaining > 0 && target && (target.weight != null || bw)
-    ? h('button', { type: 'button', class: 'btn small', onclick: async () => {
-        for (let i = work.length; i < planned; i++) await makeSet('work', target.weight ?? 0, target.reps[i] ?? target.reps.at(-1) ?? slot.repMax);
-        toast(`Logged ${planned - work.length} sets as planned.`);
-        rerender();
-      } }, icon('check'), 'Done as planned')
+    ? h('button', { type: 'button', class: 'btn small', onclick: () => {
+        const confirm = sheet('Log remaining sets?', h('div', { class: 'stack' },
+          h('p', null, 'Only log sets you have performed. These sets use the weights and repetitions currently shown.'),
+          h('button', { class: 'btn primary', onclick: async (e       ) => {
+            const button = e.currentTarget                     ;
+            button.disabled = true;
+            try {
+              for (let i = work.length; i < planned; i++) {
+                const dk = draftKey(sess.id, slot.key, slot.exerciseId, 'work', i);
+                const draft = drafts.get(dk);
+                await makeSet('work', draft?.weight ?? (work.at(-1)?.weight ?? target.weight ?? 0), draft?.reps ?? target.reps[i] ?? target.reps.at(-1) ?? slot.repMax);
+                drafts.delete(dk);
+              }
+              persistDraft(sess.id); confirm.close(); toast(`Logged ${remaining} remaining sets.`); rerender();
+            } catch (err) { toast((err         ).message); button.disabled = false; }
+          } }, 'Confirm logged sets')));
+      } }, icon('check'), 'Log remaining sets')
     : null;
 
   const why = target?.reason ? h('details', { class: 'why' }, h('summary', null, 'Why this target?'), h('p', null, target.reason), target.estimate != null ? h('p', { class: 'note' }, `Estimated strength ${target.benchmark} → ${target.estimate} (${(target.gain ?? 0) >= 0 ? '+' : ''}${target.gain}%). Estimate = weight × (1 + reps ÷ 30).`) : null) : null;
 
-  const actions = isProgram
-    ? h('div', { class: 'slot-actions' },
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Move up', disabled: index === 0, onclick: () => move(sess, slots, index, -1).then(rerender) }, icon('up')),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Move down', disabled: index === slots.length - 1, onclick: () => move(sess, slots, index, 1).then(rerender) }, icon('down')),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Swap ${ex.name}`, onclick: () => pickExercise(`Swap ${ex.name}`, ex, async (newId) => swap(sess, slot, newId).then(rerender)) }, icon('swap')))
-    : null;
+  const actions = isProgram ? h('button', { type: 'button', class: 'btn small ghost', 'aria-label': `Options for ${ex.name}`, onclick: () => {
+    const menu = sheet(ex.name, h('div', { class: 'stack' },
+      h('p', { class: 'note' }, locked ? 'Equipment choices are locked after the first logged set. Reordering does not change recorded equipment.' : 'Choose your equipment before logging any sets in this workout.'),
+      h('button', { class: 'btn', disabled: locked, onclick: () => { menu.close(); pickExercise(`Swap ${ex.name}`, ex, async (newId) => swap(sess, slot, newId).then(rerender)); } }, 'Swap equipment'),
+      h('button', { class: 'btn', disabled: index === 0, onclick: () => { menu.close(); void move(sess, slots, index, -1).then(rerender); } }, 'Move up'),
+      h('button', { class: 'btn', disabled: index === slots.length - 1, onclick: () => { menu.close(); void move(sess, slots, index, 1).then(rerender); } }, 'Move down')));
+  } }, 'Options') : null;
 
   const complete = planned > 0 && work.filter((s) => s.completed).length >= planned;
   const loadout = target?.weight != null && !bw ? barMath(ex, target.weight) : null;
-  return h(
+  const collapseKey = sess.id + '|' + slot.key;
+  const section = h(
     'section',
-    { class: `card slot${complete ? ' is-complete' : ''}`, 'aria-label': ex.name, 'data-plate': plateOf(sess.template) },
+    { class: `card slot${complete ? ' is-complete' : ''}`, 'aria-label': ex.name, 'data-slot-key': slot.key, 'data-plate': plateOf(sess.template) },
     h('div', { class: 'slot-head' },
       h('div', { class: 'slot-title' },
         h('h2', null, ex.name),
@@ -282,26 +352,46 @@ async function slotCard(
     why,
     h('div', { class: 'set-head', 'aria-hidden': 'true' }, h('span', null, 'Set'), h('span', null, bw ? '' : ex.loadType === 'assisted' ? 'Assist (lb)' : ex.loadType === 'weighted' ? 'Added (lb)' : 'Weight (lb)'), h('span', null, 'Reps'), h('span', null, '')),
     h('div', { class: 'sets' }, rows),
+    previousVariants.length ? h('details', { class: 'historical-variants' }, h('summary', null, 'Earlier records on different equipment'), h('p', { class: 'note' }, 'These records were already stored under this plan slot. Their original exercise has been preserved.'), previousVariants.map((s) => h('p', null, `${exerciseName(s.exerciseId)}: ${s.weight} lb × ${s.reps}`))) : null,
     h('div', { class: 'slot-foot' },
       doneAsPlanned,
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => {
-        extraRows.set(key, (extraRows.get(key) ?? 0) + 1);
-        rerender();
+        const count = draftExtras + 1; extraRows.set(key, count);
+        void setLocal('extra-rows:' + key, count); rerender();
       } }, icon('plus'), 'Extra set')),
   );
+  const noteKey = `exercise-note:${slot.key}:${slot.exerciseId}`;
+  const effortKey = `exercise-effort:${slot.key}:${slot.exerciseId}`;
+  const notes = h('textarea', { class: 'exercise-note', placeholder: 'Setup, technique or discomfort (optional)', 'aria-label': `Notes for ${ex.name}`, value: String(sess.extra?.[noteKey] ?? ''), onchange: async (e       ) => {
+    const fresh = await getSession(sess.id);
+    await update            ('sessions', sess.id, { extra: { ...fresh?.extra, [noteKey]: (e.target                       ).value } }); syncSoon();
+  } });
+  notes.value = String(sess.extra?.[noteKey] ?? '');
+  section.append(h('details', { class: 'exercise-context' }, h('summary', null, 'Effort and notes (optional)'),
+    h('div', { class: 'segs wide', role: 'group', 'aria-label': `Effort for ${ex.name}` }, ['Easy', 'About right', 'Very hard'].map((value) => h('button', { class: `seg wide${sess.extra?.[effortKey] === value ? ' on' : ''}`, 'aria-pressed': String(sess.extra?.[effortKey] === value), onclick: async () => {
+      const fresh = await getSession(sess.id);
+      await update            ('sessions', sess.id, { extra: { ...fresh?.extra, [effortKey]: value, [noteKey]: notes.value } }); syncSoon(); rerender();
+    } }, value))), notes));
+  if (!complete) return section;
+  const wrapper = h('details', { class: 'completed-lift', open: expanded.has(collapseKey), ontoggle: (e       ) => {
+    (e.currentTarget                      ).open ? expanded.add(collapseKey) : expanded.delete(collapseKey);
+  } }, h('summary', null, h('span', { class: 'complete-check' }, icon('check')), h('span', null, h('strong', null, ex.name), h('span', { class: 'muted' }, work.map((s) => `${s.weight} × ${s.reps}`).join(', '))), h('span', { class: 'muted' }, 'Complete')), section);
+  wrapper.dataset['slotKey'] = slot.key;
+  return wrapper;
 }
 
-function setRow(o   
-               
-               
-              
-                
-                          
-                 
-               
-                       
-                                                 
-                       
+function setRow(o
+
+
+
+
+
+
+
+
+
+
+
  )              {
   let w = o.weight;
   let r = o.reps;
@@ -318,10 +408,12 @@ function setRow(o
     ? h('span', { class: 'bw' }, 'Bodyweight')
     : stepper({ value: w, step: o.step, label: `Set ${o.label} weight`, decimals: true, onChange: (v) => {
         w = v;
+        o.onDraft?.(w, r);
         void persist({ weight: v });
       } });
   const reps = stepper({ value: r, step: 1, min: 0, label: `Set ${o.label} reps`, onChange: (v) => {
     r = v;
+    o.onDraft?.(w, r);
     void persist({ reps: v });
   } });
   const check = h('button', {
@@ -332,7 +424,7 @@ function setRow(o
     onclick: async () => {
       if (!rec) {
         check.disabled = true;
-        await o.onLog(w, r);
+        try { await o.onLog(w, r); } catch (err) { check.disabled = false; toast((err         ).message); }
         return;
       }
       await update        ('sets', rec.id, { completed: !rec.completed });
@@ -382,6 +474,10 @@ async function move(sess            , slots        , i        , dir        )    
 }
 
 async function swap(sess            , slot      , exerciseId        )                {
+  if (equipmentLocked(await setsForSession(sess.id))) { toast('Equipment is locked after logging starts. Choose replacements before the first set.'); return; }
+  const fresh = await getSession(sess.id);
+  if (!fresh) return;
+  sess = fresh;
   const swaps = { ...sess.swaps };
   const tmplSlot = workoutByKey(sess.template)?.slots.find((s) => s.key === slot.key);
   if (tmplSlot && tmplSlot.exerciseId === exerciseId) delete swaps[slot.key];

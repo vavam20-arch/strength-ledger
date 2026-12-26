@@ -62,3 +62,13 @@ Phone, Workout                     Mac, Train
 └─────────────────────────┘
 ```
 States: loading text, empty (no workouts left this week, no cardio, no history for a day), error card with recovery, offline (sync pill), long names wrap.
+
+## Focused logbook revision
+
+Keep tutorials behind How to. Equipment selection is a pre-logging task: once any set has been saved in a workout, equipment swaps are locked for that workout, including after a set is unmarked. Never change a saved set's exercise ID to match a plan slot. Legacy mismatches are displayed under their original equipment.
+
+Workout navigation stays sticky, with Training week and an exercise picker. Continue focuses the next unfinished lift; completed lifts collapse to summaries with an explicit way to review them. A desktop session overview supports jumping between lifts. Completion uses status green, distinct from workout identity colors. Weight/rep drafts are device-local and survive rerenders and reloads. Rest timers and optional effort/notes add context without becoming prerequisites to logging.
+
+Progress separates estimated performance, body measurements and cardio. Estimated lift performance is not measured muscle strength or muscle size. Display comparable-exercise coverage, leave comparison gaps open, and offer a readable chart table. Sparse weigh-ins should not imply continuous observation. Bodyweight goals are editable. Cardio effort that was not recorded stays unspecified.
+
+Weekly adjustments exclude selected workouts from the current planned-week score without deleting logged records. Backup recovery is additive: restore missing IDs, retain existing edits and tombstones, and keep a local safety snapshot. It is not a rollback. Browser checks and synthetic-data screenshots run in the Verify app workflow; never add private exports to CI or the repository.

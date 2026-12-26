@@ -49,8 +49,8 @@ export function startServer(port = 8787, setupCode = 'TEST-SETUP-CODE'): Promise
       res.end(String(e));
     }
   });
-  return new Promise((resolve) =>
-    server.listen(port, '127.0.0.1', () =>
+  return new Promise((resolve, reject) =>
+    server.once('error', reject).listen(port, '127.0.0.1', () =>
       resolve({ url: `http://127.0.0.1:${port}`, env, close: () => new Promise<void>((r) => server.close(() => r())) }),
     ),
   );

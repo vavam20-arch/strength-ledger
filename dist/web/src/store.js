@@ -3,48 +3,48 @@
 import { byIndex, get, getAll, getLocal, reqResult, setLocal, write } from './db.js';
 import { makeClock, observe, tick,            } from '../../src/sync/hlc.js';
 import { maxStamp, merge, sameRecord, stamp,                               } from '../../src/sync/merge.js';
-                                                                                                
-                                                    
+
+
 
 // ---------- record types ----------
-                             
-                     
-                     
-                        
-                 
-                          
-                           
-                      
-                 
-                  
- 
 
-                                                  
-               
-                  
-                   
-                           
-                                           
-                              
-                           
-                            
-                                                                 
-                                      
-                                                                          
-                         
-                                        
-                                
-                                              
-                
-                                                   
-                      
-                                 
- 
 
-                                             
-                                                        
-                                                   
-                                                   
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+
+
+
+                             
+
+
+
+
+
+
+
+
 
 // ---------- events ----------
 export const bus = new EventTarget();

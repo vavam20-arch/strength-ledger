@@ -50,14 +50,14 @@ export async function strengthSection(): Promise<HTMLElement> {
     const byGroup = new Map(strengthTrends(sets, wins).map((t) => [t.group, t]));
     box.replaceChildren(
       h('div', { class: 'strength-head' },
-        h('h2', { class: 'section-title', id: 'strength-title' }, 'Strength by muscle'),
+        h('h2', { class: 'section-title', id: 'strength-title' }, 'Estimated performance'),
         h('div', { class: 'segs', role: 'group', 'aria-label': 'Time range' },
           (Object.keys(RANGES) as Range[]).map((r) =>
             h('button', { type: 'button', class: `seg wide${r === range ? ' on' : ''}`, 'aria-pressed': String(r === range), onclick: () => {
               range = r;
               void draw();
             } }, r === '3 months' ? '3 mo' : r === '6 months' ? '6 mo' : '1 yr')))),
-      h('p', { class: 'note' }, `How much stronger each area is than ${shortDate(wins[0]!.start)}. 100 = where you started; 110 = 10% stronger. Built from your best set on each exercise (weight × (1 + reps ÷ 30)). Tap a muscle to see it on its own; sets/wk is the average over the last 4 weeks.`),
+      h('p', { class: 'note' }, `A relative performance index since ${shortDate(wins[0]!.start)}, built from comparable exercises and equipment. 100 is the baseline. This estimates lift performance, not muscle strength or size. Tap a muscle for its underlying exercises. Set credits per week include supporting work.`),
       h('div', { class: 'strength-grid' }, ORDER.map((g) => {
         const t = byGroup.get(g)!;
         return groupCard(g, t.points, t.changePct, data);
@@ -77,6 +77,8 @@ function groupCard(group: Group, points: TrendPoint[], change: number | null, da
       h('strong', { class: 'big' }, pct(change))),
     change == null ? h('p', { class: 'muted' }, 'Not enough sessions in this range yet.') : chart(points, `${group} strength`, readout),
     change == null ? null : readout,
+    h('p', { class: 'note' }, `${points.at(-1)!.basis} comparable exercise${points.at(-1)!.basis === 1 ? '' : 's'} in the latest window. ${points.filter((p) => p.basis > 0).length} of ${points.length} windows have comparisons.`),
+    chartTable(points),
     h('ul', { class: 'muscle-rows' },
       GROUP_MUSCLES[group].map((m) => {
         const t = data.muscles.get(m)!;
@@ -109,13 +111,14 @@ function muscleSheet(t: MuscleTrend, data: Data): void {
   const helpers = [...new Set(vol.flatMap((v) => v.from).filter((f) => muscleShare(f.name, t.muscle) < 1).map((f) => f.name))];
   const body = h('div', { class: 'stack muscle-detail' },
     h('div', { class: 'group-head' },
-      h('span', { class: 'muted' }, `Strength since ${shortDate(data.wins[0]!.start)}`),
+      h('span', { class: 'muted' }, `Estimated performance since ${shortDate(data.wins[0]!.start)}`),
       h('strong', { class: 'big' }, pct(t.changePct))),
     t.changePct == null
       ? h('p', { class: 'muted' }, `No loaded sets for ${label.toLowerCase()} in this range yet.`)
       : [chart(t.points, `${label} strength`, readout), readout],
+    chartTable(t.points),
     h('h3', null, 'Weekly sets'),
-    h('p', { class: 'note' }, `Sets per week that work this muscle. Exercises where it only helps (for example rows for biceps) count as half. The shaded band is 10–20 sets a week, the usual range for growth. Average here: ${fmt(Math.round(avg * 10) / 10)}.`),
+    h('p', { class: 'note' }, `Sets per week that work this muscle. Exercises where it only helps (for example rows for biceps) count as half. The shaded band is a planning reference of 10–20 set credits a week, not an individual prescription. Average here: ${fmt(Math.round(avg * 10) / 10)}.`),
     volumeChart(vol, label, volReadout),
     volReadout,
     h('h3', null, 'Exercises'),
@@ -187,13 +190,14 @@ function chart(points: TrendPoint[], label: string, readout: HTMLElement): HTMLE
   const y0 = lo - pad, y1 = hi + pad;
   const X = (i: number) => PX + (i / (points.length - 1)) * (W - 2 * PX - GUTTER);
   const Y = (v: number) => PY + (1 - (v - y0) / (y1 - y0)) * (H - 2 * PY);
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.index).toFixed(1)}`).join(' ');
+  const path = points.map((p, i) => `${i && p.basis && (i === 1 || points[i - 1]!.basis) ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.index).toFixed(1)}`).join(' ');
   const last = points.length - 1;
   const wrap = h('div', {
     class: 'trend',
     html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label} index from ${vals[0]} to ${vals[last]}">
       <line x1="${PX}" x2="${W - PX - GUTTER}" y1="${Y(100).toFixed(1)}" y2="${Y(100).toFixed(1)}" class="tr-base"/>
       <text x="${W - PX}" y="${(Y(100) + 3.5).toFixed(1)}" text-anchor="end" class="tr-label">100</text>
+      <text x="${W - PX}" y="${PY}" text-anchor="end" class="tr-label">${hi.toFixed(0)}</text>
       <path d="${path}" class="tr-line"/>
       ${points.map((p, i) => (p.basis === 0 && i > 0 ? `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.index).toFixed(1)}" r="2.5" class="tr-gap"/>` : '')).join('')}
       <circle cx="${X(last).toFixed(1)}" cy="${Y(vals[last]!).toFixed(1)}" r="4" class="tr-end"/>
@@ -226,4 +230,11 @@ function chart(points: TrendPoint[], label: string, readout: HTMLElement): HTMLE
   svg.addEventListener('pointermove', (e) => show(e.clientX));
   svg.addEventListener('pointerleave', hide);
   return wrap;
+}
+
+function chartTable(points: TrendPoint[]): HTMLElement {
+  return h('details', { class: 'chart-data' }, h('summary', null, 'Read chart data'),
+    h('p', { class: 'note' }, 'No comparison means the displayed index was carried forward; it is not a new observation.'),
+    h('table', { class: 'ex-table' }, h('thead', null, h('tr', null, h('th', null, 'Window'), h('th', null, 'Index'), h('th', null, 'Comparable lifts'))),
+      h('tbody', null, points.map((p) => h('tr', null, h('td', null, `${shortDate(p.start)}–${shortDate(p.end)}`), h('td', null, p.index.toFixed(1)), h('td', null, p.basis ? String(p.basis) : 'No comparison'))))));
 }

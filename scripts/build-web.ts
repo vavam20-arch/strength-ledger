@@ -37,7 +37,7 @@ for (const f of sources) {
   js = js.replace(/(from\s+['"])(\.{1,2}\/[^'"]+)\.ts(['"])/g, '$1$2.js$3').replace(/(import\(\s*['"])(\.{1,2}\/[^'"]+)\.ts(['"]\s*\))/g, '$1$2.js$3');
   const out = join(dist, relative(root, f)).replace(/\.ts$/, '.js');
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, js);
+  writeFileSync(out, js.replace(/[ \t]+$/gm, ''));
   files.push('./' + relative(dist, out));
 }
 

@@ -9,27 +9,27 @@
 //   4. Gain band: if even the bottom of the range overshoots gainMax, explain the conflict and offer options.
 //   5. Miss ladder: repeat → hold → step back.  6. Long gap → repeat before progressing.
 
-                                                                     
+
 
 export const estimate = (load        , reps        )         => load * (1 + reps / 30);
 export const round1 = (x        )         => Math.round(x * 10) / 10;
 
-                           
-                                                                                  
-                  
-                                                                                    
-                  
-                                                                                     
-                      
-                                                                                                 
-                      
-                                                                                     
-                      
-                                                                                      
-                    
-                                                                                             
-                          
- 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export const DEFAULT_SETTINGS           = {
   gainMin: 0.005,
@@ -41,68 +41,68 @@ export const DEFAULT_SETTINGS           = {
   calibrationSpan: 4,
 };
 
-                      
-                                   
-                                          
-                                                              
-                                                                                                
-                                           
-                                                         
-                                                           
-                                    
-                                                               
-                                                                                                   
-                                                                 
+
+
+
+
+
+
+
+
+
+
+
+
               // deload week: lighter on purpose (set by the app, not the engine)
 
 /** A target for every required set. `weight` is the logged weight (assistance for assisted; 0 for bodyweight). */
-                         
-                 
-                 
- 
 
-                              
-                
-                 
-                          
-               
- 
 
-                                 
-                     
-                  
-                     
-                        
-                                                                           
-                                
-                                                                                       
-                           
-                         
-                 
-                              
-                  
- 
 
-                                
-                            
-                                    
-                 
- 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export const EMPTY_STATE                = { lastTarget: null, misses: 0 };
 
-                                 
-             
-                     
-                                                                    
-                      
-                       
-                                                     
-               
-                                                                            
-                            
-                               
- 
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ---------- helpers ----------
 
@@ -476,11 +476,11 @@ function repsOnly(
 
 // ---------- outcomes ----------
 
-                          
-               
-                                                                                                         
-                      
- 
+
+
+
+
+
 
 /** Did the session meet the target? A different weight counts if its weakest required set's estimate is at least the target's. */
 export function evaluate(target        , ex          , exp          , slot      , bodyweight               )          {

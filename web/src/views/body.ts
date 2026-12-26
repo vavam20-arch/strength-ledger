@@ -1,14 +1,20 @@
 // Body tab: morning weigh-ins with a 7-day average, progress toward the goal, optional tape measurements.
 
-import { fill, h, icon, toast } from '../ui.ts';
+import { fill, h, icon, sheet, toast } from '../ui.ts';
 import { measurements, save, type AppMeasurement } from '../store.ts';
 import { addDays, daysBetween, shortDate, today } from '../dates.ts';
 import { syncSoon } from '../sync-client.ts';
+import { get } from '../db.ts';
+import type { SyncedRecord } from '../../../src/sync/merge.ts';
+import { cardioProgress } from './cardio.ts';
 import { strengthSection } from './strength.ts';
 
-const GOAL_LB = 205;
+let goalLb = 205;
+let activeTab: 'strength' | 'body' | 'cardio' = 'strength';
 
 export async function renderBody(root: HTMLElement): Promise<void> {
+  const settings = await get<SyncedRecord>('settings', 'body-goal');
+  goalLb = typeof settings?.['pounds'] === 'number' ? settings['pounds'] : 205;
   const all = await measurements();
   const weights = all.filter((m) => m.bodyWeight != null).map((m) => ({ date: m.date, lb: m.bodyWeight! }));
   const avg = (from: string, to: string): number | null => {
@@ -19,7 +25,7 @@ export async function renderBody(root: HTMLElement): Promise<void> {
   const now7 = avg(addDays(t, -6), t);
   const prev7 = avg(addDays(t, -34), addDays(t, -28));
   const ratePerWeek = now7 != null && prev7 != null ? (now7 - prev7) / 4 : null;
-  const weeksToGoal = ratePerWeek != null && ratePerWeek < 0 && now7 != null ? (now7 - GOAL_LB) / -ratePerWeek : null;
+  const weeksToGoal = ratePerWeek != null && ratePerWeek < 0 && now7 != null ? (now7 - goalLb) / -ratePerWeek : null;
 
   const input = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'lb', class: 'num-input wide', 'aria-label': 'Bodyweight in pounds' });
   const date = h('input', { type: 'date', value: t, max: t, 'aria-label': 'Date' });
@@ -38,19 +44,22 @@ export async function renderBody(root: HTMLElement): Promise<void> {
 
   fill(
     root,
-    h('header', { class: 'page-head' }, h('h1', null, 'Body')),
+    h('header', { class: 'page-head' }, h('h1', null, 'Progress'), h('p', { class: 'muted' }, 'Your training, over time.')),
+    h('div', { class: 'progress-tabs', role: 'group', 'aria-label': 'Progress section' }, (['strength', 'body', 'cardio'] as const).map((tab) => h('button', { class: `btn ghost${activeTab === tab ? ' selected' : ''}`, 'aria-pressed': String(activeTab === tab), onclick: () => { activeTab = tab; void renderBody(root); } }, tab === 'strength' ? 'Strength' : tab === 'body' ? 'Body' : 'Cardio'))),
+    activeTab === 'strength' ? await strengthSection() : activeTab === 'cardio' ? await cardioProgress() : h('section', { class: 'body-content' },
+    h('div', { class: 'row between' }, h('h2', null, 'Body measurements'), h('button', { class: 'btn small', onclick: () => editGoal(root) }, `Goal: ${goalLb} lb`)),
     h('div', { class: 'body-top' },
     form,
     h('div', { class: 'stat-row' },
       stat('7-day average', now7 != null ? `${now7.toFixed(1)} lb` : '—'),
-      stat('Change per week', ratePerWeek != null ? `${ratePerWeek > 0 ? '+' : ''}${ratePerWeek.toFixed(1)} lb` : 'Needs 4 weeks'),
-      stat(`To ${GOAL_LB} lb`, weeksToGoal != null ? `~${Math.ceil(weeksToGoal)} weeks` : now7 != null ? `${(now7 - GOAL_LB).toFixed(1)} lb to go` : '—')),
+      stat('Change per week', ratePerWeek != null ? `${ratePerWeek > 0 ? '+' : ''}${ratePerWeek.toFixed(1)} lb` : now7 == null ? 'Needs recent readings' : 'Needs comparison readings'),
+      stat(`To ${goalLb} lb`, weeksToGoal != null ? `~${Math.ceil(weeksToGoal)} weeks` : now7 != null ? `${(now7 - goalLb).toFixed(1)} lb to go` : '—')),
     sparkline(weights.filter((w) => daysBetween(w.date, t) <= 120)),
-    h('p', { class: 'note' }, `Target pace: about 1 lb a week (0.5% of bodyweight). The 7-day average smooths out day-to-day water changes.`)),
-    await strengthSection(),
+    h('p', { class: 'note' }, 'Use a consistent time and conditions. A recent average is only as representative as the readings you log.')),
+    h('p', { class: 'note' }, now7 == null ? 'No weigh-in in the last seven days. Log a current reading to calculate a recent average.' : ratePerWeek == null ? 'A rate needs readings in both the current seven-day window and the comparison window four weeks ago.' : 'The rate compares two seven-day windows four weeks apart. Sparse readings can make it noisy.'),
     tapeForm(all, root),
     h('h2', { class: 'section-title' }, 'Recent weigh-ins'),
-    h('ul', { class: 'plain-list' }, weights.slice(-14).reverse().map((w) => h('li', null, h('span', null, shortDate(w.date)), h('span', { class: 'mono' }, `${w.lb} lb`)))),
+    h('ul', { class: 'plain-list' }, weights.slice(-14).reverse().map((w) => h('li', null, h('span', null, shortDate(w.date)), h('span', { class: 'mono' }, `${w.lb} lb`))))),
   );
 }
 
@@ -63,10 +72,10 @@ const stat = (label: string, value: string): HTMLElement => {
 
 function sparkline(points: Array<{ date: string; lb: number }>): HTMLElement {
   if (points.length < 2) return h('p', { class: 'muted' }, 'Your weight chart appears after two weigh-ins.');
-  const W = 340, H = 120, P = 8;
+  const W = 340, H = 150, P = 25;
   const t0 = points[0]!.date;
   const span = Math.max(1, daysBetween(t0, points.at(-1)!.date));
-  const lo = Math.min(GOAL_LB, ...points.map((p) => p.lb)) - 1;
+  const lo = Math.min(goalLb, ...points.map((p) => p.lb)) - 1;
   const hi = Math.max(...points.map((p) => p.lb)) + 1;
   const X = (d: string) => P + (daysBetween(t0, d) / span) * (W - 2 * P);
   const Y = (v: number) => P + (1 - (v - lo) / (hi - lo)) * (H - 2 * P);
@@ -74,11 +83,11 @@ function sparkline(points: Array<{ date: string; lb: number }>): HTMLElement {
     const win = points.filter((q) => daysBetween(q.date, p.date) >= 0 && daysBetween(q.date, p.date) < 7);
     return { date: p.date, lb: win.reduce((a, b) => a + b.lb, 0) / win.length };
   });
-  const path = avgPts.map((p, i) => `${i ? 'L' : 'M'}${X(p.date).toFixed(1)} ${Y(p.lb).toFixed(1)}`).join(' ');
+  const path = avgPts.map((p, i) => `${i && daysBetween(avgPts[i - 1]!.date, p.date) <= 7 ? 'L' : 'M'}${X(p.date).toFixed(1)} ${Y(p.lb).toFixed(1)}`).join(' ');
   const dots = points.map((p) => `<circle cx="${X(p.date).toFixed(1)}" cy="${Y(p.lb).toFixed(1)}" r="2.2" class="sp-dot"/>`).join('');
   return h('figure', { class: 'spark' },
-    h('div', { html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bodyweight over the last four months, with 7-day average and the ${GOAL_LB} lb goal"><line x1="${P}" x2="${W - P}" y1="${Y(GOAL_LB)}" y2="${Y(GOAL_LB)}" class="sp-goal"/>${dots}<path d="${path}" class="sp-line"/></svg>` }),
-    h('figcaption', { class: 'muted' }, `Dots are weigh-ins, the line is the 7-day average, the dashed line is your ${GOAL_LB} lb goal.`));
+    h('div', { html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bodyweight over the last four months, with 7-day average and the ${goalLb} lb goal"><line x1="${P}" x2="${W - P}" y1="${Y(goalLb)}" y2="${Y(goalLb)}" class="sp-goal"/>${dots}<path d="${path}" class="sp-line"/><text x="${P}" y="${H - 2}" class="tr-label">${shortDate(t0)}</text><text x="${W - P}" y="${H - 2}" text-anchor="end" class="tr-label">${shortDate(points.at(-1)!.date)}</text><text x="${P}" y="12" class="tr-label">${hi.toFixed(0)} lb</text><text x="${W - P}" y="12" text-anchor="end" class="tr-label">Goal ${goalLb} lb</text></svg>` }),
+    h('figcaption', { class: 'muted' }, `Dots are weigh-ins, short lines connect local averages only when readings are within seven days. Gaps are left open. The dashed line is your ${goalLb} lb goal.`));
 }
 
 function tapeForm(all: AppMeasurement[], root: HTMLElement): HTMLElement {
@@ -105,4 +114,14 @@ function tapeForm(all: AppMeasurement[], root: HTMLElement): HTMLElement {
       h('div', { class: 'tape-grid' }, inputs.map(([k, el]) => h('label', null, h('span', null, fields.find((f) => f[0] === k)![1]), el))),
       h('p', { class: 'note' }, 'Inches. Measure at the same spot each time.'),
       h('button', { class: 'btn', type: 'submit' }, 'Save measurements')));
+}
+
+function editGoal(root: HTMLElement): void {
+  const input = h('input', { type: 'number', min: 70, max: 600, step: 0.1, value: goalLb, class: 'num-input', 'aria-label': 'Goal in pounds' });
+  const form = h('form', { class: 'stack', onsubmit: async (e: Event) => {
+    e.preventDefault(); const pounds = Number(input.value);
+    if (!Number.isFinite(pounds) || pounds < 70 || pounds > 600) return toast('Enter a goal between 70 and 600 pounds.');
+    await save<SyncedRecord>('settings', { id: 'body-goal', pounds }); syncSoon(); modal.close(); void renderBody(root);
+  } }, h('label', null, 'Goal in pounds', input), h('button', { type: 'submit', class: 'btn primary' }, 'Save goal'));
+  const modal = sheet('Bodyweight goal', form);
 }

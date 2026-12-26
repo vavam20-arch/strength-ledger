@@ -4,22 +4,22 @@
 import { HISTORY_ALIASES, slugify } from '../import/catalog.js';
 import { MORE_HOW_TO } from './howto-more.js';
 
-                        
-             
-                
-                  
-                 
- 
 
-                        
-                  
-                 
-                  
-                                                                                                
-                
-                                                                                                  
-                                         
- 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export const HOW_TO                        = {
   'Barbell Back Squat': {

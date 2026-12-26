@@ -3,7 +3,7 @@
 import { h, icon, sheet, toast } from '../ui.js';
 import { exerciseName, getSchedule, planFor, plateOf, switchProgram } from '../coach.js';
 import { DELOAD_ID, PROGRAMS, deloadOf, programById, weekShape,            } from '../../../src/program/programs.js';
-                                                              
+
 import { addDays, shortDate, today, weekKey } from '../dates.js';
 import { syncSoon } from '../sync-client.js';
 

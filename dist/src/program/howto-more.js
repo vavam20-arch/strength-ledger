@@ -1,7 +1,7 @@
 // How-to cards for the rest of the exercises in the programs: short cues plus a quick demo.
 // Kept apart from howto.ts so the list stays readable; merged there into HOW_TO.
 
-                                        
+
 
 const DB = 'Andrew Kwong (DeltaBolic)';
 const KEV = 'KevTheTrainer';

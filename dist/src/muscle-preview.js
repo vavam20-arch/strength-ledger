@@ -1,27 +1,27 @@
 import { MUSCLES } from './import/catalog.js';
-                                                 
 
-                       
-               
-               
- 
 
-                                           
-                  
- 
 
-                      
-                 
-                     
-                  
-                       
- 
 
-                                
-               
-                        
-                          
- 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /** Describe the remaining slots of the current plan, with any swaps already applied. */
 export function plannedMuscles(

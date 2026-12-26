@@ -63,3 +63,18 @@ export async function exportFile()                                             {
   await setLocal('lastExport', today());
   return { name, records: snap.records };
 }
+
+/** Recovery is additive: missing records return, existing IDs and tombstones are retained. */
+export async function restoreBackup(backup                                             )                  {
+  const { parseBackup } = await import('../../src/backup-format.js');
+  const { saveMany } = await import('./store.js');
+  const verified = parseBackup(JSON.stringify(backup));
+  // Keep a local safety snapshot before changing any synced tables.
+  const safety = await snapshot();
+  await setLocal('preRestoreSnapshot', safety.json);
+  let restored = 0;
+  for (const table of TABLES) restored += await saveMany(table, verified.tables[table]);
+  const { syncSoon } = await import('./sync-client.js');
+  syncSoon();
+  return restored;
+}
