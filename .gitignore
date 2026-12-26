@@ -4,6 +4,7 @@ out/
 *.xlsx
 *.json.bak
 fit-build-log-*.json
+CLAUDE.local.md
 # Tooling
 node_modules/
 .wrangler/
