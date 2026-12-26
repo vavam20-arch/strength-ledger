@@ -6,7 +6,7 @@
 // - assisted exercises store the assistance in the weight column;
 // - cardio and timed holds use Duration(s) with Reps = 0.
 
-                                                                  
+
 import { readXlsx, sha256Hex } from './xlsx.js';
 import { fitbodExerciseId, slugify } from './catalog.js';
 import { localDate,                                     } from './types.js';
@@ -23,12 +23,12 @@ function parseFitbodTime(s        )                {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-                                
-                                                                                                   
-                               
-                                                                                                    
-                                   
- 
+
+
+
+                            
+
+
 
 export async function importFitbod(bytes            , fileName        , opts                = {})                        {
   const fingerprint = await sha256Hex(bytes);

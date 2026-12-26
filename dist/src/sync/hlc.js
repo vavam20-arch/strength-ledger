@@ -2,11 +2,11 @@
 // behind: every stamp is greater than any stamp this device has seen (including the server's).
 // Format: 13-digit ms · 4-digit counter · device ID, e.g. "1793140095123-0002-iphone-7f3a".
 
-                        
-                   
-                 
-                  
- 
+
+
+
+
+
 
 export const makeClock = (deviceId        )        => ({ deviceId, lastMs: 0, counter: 0 });
 

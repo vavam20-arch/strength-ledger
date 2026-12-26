@@ -1,6 +1,6 @@
 // Strength Ledger service worker: keeps the app usable with no signal.
 // The build fills in the version and the offline file list.
-const VERSION = '705d284f1a';
+const VERSION = '3ea39c4276';
 const CACHE = `ledger-${VERSION}`;
 const FILES = [
  "./",
@@ -10,6 +10,7 @@ const FILES = [
  "./icons/icon-512.png",
  "./icons/icon.svg",
  "./manifest.webmanifest",
+ "./src/backup-format.js",
  "./src/decisions.js",
  "./src/engine.js",
  "./src/import/catalog.js",
@@ -35,6 +36,7 @@ const FILES = [
  "./web/src/dates.js",
  "./web/src/db.js",
  "./web/src/importer.js",
+ "./web/src/rest-timer.js",
  "./web/src/store.js",
  "./web/src/sync-client.js",
  "./web/src/theme.js",
@@ -49,7 +51,8 @@ const FILES = [
  "./web/src/views/program.js",
  "./web/src/views/strength.js",
  "./web/src/views/train.js",
- "./web/src/views/workout.js"
+ "./web/src/views/workout.js",
+ "./web/src/workout-state.js"
 ];
 const START = './';
 

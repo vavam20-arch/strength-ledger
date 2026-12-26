@@ -1,13 +1,14 @@
 // More tab: sync setup, import, backups and export, storage status, the program.
 
-import { fill, h, icon, toast } from '../ui.ts';
+import { fill, h, icon, sheet, toast } from '../ui.ts';
 import { currentKey, getStatus, setUpSync, syncNow, useSyncKey } from '../sync-client.ts';
 import { importFile } from '../importer.ts';
-import { exportFile, maybeDailyBackup } from '../backup.ts';
+import { exportFile, maybeDailyBackup, restoreBackup } from '../backup.ts';
 import { count, getLocal } from '../db.ts';
 import { programSection } from './program.ts';
 import { getAppearance, setAppearance, type Appearance } from '../theme.ts';
 import { shortDate } from '../dates.ts';
+import { backupCounts, parseBackup } from '../../../src/backup-format.ts';
 import { APP_VERSION } from '../version.ts';
 
 /** Show the key in full right after setup, so the user can copy it to the other device. */
@@ -23,7 +24,7 @@ export async function renderMore(root: HTMLElement): Promise<void> {
 
   fill(
     root,
-    h('header', { class: 'page-head' }, h('h1', null, 'More')),
+    h('header', { class: 'page-head' }, h('h1', null, 'Settings')),
     await programSection(() => void renderMore(root)),
     appearanceSection(await getAppearance(), root),
     syncSection(key, st, root),
@@ -37,6 +38,7 @@ export async function renderMore(root: HTMLElement): Promise<void> {
           const r = await exportFile();
           toast(`Exported ${r.records.toLocaleString()} records to ${r.name}.`);
         } }, 'Export file'),
+        restoreControl(root),
         key ? h('button', { type: 'button', class: 'btn ghost', onclick: async () => {
           const d = await maybeDailyBackup();
           toast(d ? `Backed up for ${shortDate(d)}.` : 'Today is already backed up, or sync is not finished yet.');
@@ -177,4 +179,29 @@ function appearanceSection(current: Appearance, root: HTMLElement): HTMLElement 
           },
         }, label))),
     h('p', { class: 'note' }, current === 'auto' ? 'Follows your iPhone or Mac setting, including automatic switching at sunset.' : `Always ${current}, whatever your device is set to. Your other device follows after it syncs.`));
+}
+
+function restoreControl(root: HTMLElement): HTMLElement {
+  const input = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Choose Strength Ledger backup', onchange: async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 50 * 1024 * 1024) throw new Error('Choose a backup smaller than 50 MB.');
+      const backup = parseBackup(await file.text());
+      const counts = backupCounts(backup);
+      const body = h('div', { class: 'stack' }, h('p', null, `Exported ${backup.exportedAt.slice(0, 10)}.`),
+        h('p', null, 'Restore missing records only. Existing records, edits and deletions on this device are kept. This does not roll back your history or settings.'),
+        h('ul', { class: 'plain-list' }, counts.map((x) => h('li', null, x.table, String(x.count)))),
+        h('p', { class: 'note' }, 'A safety copy of this device is kept locally before restoring.'),
+        h('button', { class: 'btn primary', onclick: async (event: Event) => {
+          const button = event.currentTarget as HTMLButtonElement;
+          button.disabled = true;
+          try { const n = await restoreBackup(backup); confirm.close(); toast(`Restored ${n.toLocaleString()} missing records.`); await renderMore(root); }
+          catch (e) { toast((e as Error).message); button.disabled = false; }
+        } }, 'Restore missing records'));
+      const confirm = sheet('Review backup recovery', body);
+    } catch (e) { toast((e as Error).message); }
+    input.value = '';
+  } });
+  return h('label', { class: 'btn file' }, 'Restore from file', input);
 }

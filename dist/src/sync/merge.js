@@ -5,15 +5,15 @@
 // Deletes are a field too (`deleted: true`), so a deleted record cannot come back from an older copy.
 
 export const TABLES = ['sessions', 'sets', 'cardio', 'pushups', 'measurements', 'settings']         ;
-                                            
+
 export const isTable = (t        )             => (TABLES                     ).includes(t);
 
-                               
-             
-                             
-                    
-                           
- 
+
+
+
+
+
+
 
 const META = new Set(['id', '_v']);
 

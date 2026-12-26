@@ -5,12 +5,12 @@
 const sig = (b            , o        )         => (b[o]  | (b[o + 1]  << 8) | (b[o + 2]  << 16) | (b[o + 3]  << 24)) >>> 0;
 const u16 = (b            , o        )         => b[o]  | (b[o + 1]  << 8);
 
-                    
-               
-                 
-                         
-                      
- 
+
+
+
+
+
+
 
 function listEntries(b            )             {
   let eocd = -1;

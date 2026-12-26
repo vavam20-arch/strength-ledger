@@ -1,27 +1,27 @@
 // Wire format for /api/sync, shared by the app and tests.
 import { maxStamp,                               } from './merge.js';
 
-                             
-           
-             
-            
-            
-           
- 
 
-                             
-           
-            
-                  
- 
 
-                               
-                   
-                 
-                
-                     
-                        
- 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export const toChange = (t       , r              )             => ({ t, id: r.id, d: JSON.stringify(r), h: maxStamp(r), x: r.deleted ? 1 : 0 });
 

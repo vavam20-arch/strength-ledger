@@ -6,7 +6,7 @@ import { getStatus, startSync,                 } from './sync-client.js';
 import { maybeDailyBackup } from './backup.js';
 import { loadAppearance } from './theme.js';
 import { renderTrain } from './views/train.js';
-import { renderWorkout, startSession } from './views/workout.js';
+import { renderWorkout, startSession, prepareWorkoutVisit } from './views/workout.js';
 import { renderHistory } from './views/history.js';
 import { renderBody } from './views/body.js';
 import { renderMore } from './views/more.js';
@@ -16,7 +16,7 @@ const main = document.getElementById('main') ;
 const tabs = document.getElementById('tabs') ;
 const pill = document.getElementById('sync-pill') ;
 
-                                                                                      
+
 
 function route()        {
   const hash = location.hash.replace(/^#/, '');
@@ -26,6 +26,7 @@ function route()        {
   return { name: 'train' };
 }
 
+let lastRoute = '';
 let rendering = false;
 let queued = false;
 async function render()                {
@@ -42,13 +43,19 @@ async function render()                {
       return;
     }
     const r = route();
-    for (const a of tabs.querySelectorAll('a')) a.setAttribute('aria-current', String(a.dataset['tab'] === (r.name === 'workout' ? 'train' : r.name)));
+    for (const a of tabs.querySelectorAll('a')) a.setAttribute('aria-current', a.dataset['tab'] === (r.name === 'workout' ? 'train' : r.name) ? 'page' : 'false');
     main.dataset['view'] = r.name;
-    if (r.name === 'workout') await renderWorkout(main, r.id );
+    if (r.name === 'workout') {
+      if (lastRoute !== `workout:${r.id}`) prepareWorkoutVisit(r.id );
+      await renderWorkout(main, r.id );
+    }
     else if (r.name === 'history') await renderHistory(main);
     else if (r.name === 'body') await renderBody(main);
     else if (r.name === 'more') await renderMore(main);
     else await renderTrain(main);
+    const routeKey = `${r.name}:${r.id ?? ''}`;
+    if (lastRoute !== routeKey && r.name !== 'workout') window.scrollTo({ top: 0, behavior: 'instant' });
+    lastRoute = routeKey;
   } catch (e) {
     fill(main, h('div', { class: 'card' }, h('h2', null, 'This screen didn’t load'), h('p', null, (e         ).message), h('p', { class: 'note' }, 'Your saved data is not affected. Try again, or reload the app.')));
     console.error(e);

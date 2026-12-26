@@ -137,3 +137,28 @@ export async function cardioSheet(opts                                          
   );
   const s = sheet(ex ? 'Edit cardio' : 'Log cardio', body);
 }
+
+/** Eight complete/partial calendar weeks, with unrecorded effort kept explicit. */
+export async function cardioProgress()                       {
+  const end = today(), first = addDays(weekKey(end), -49);
+  const entries = await cardioBetween(first, end);
+  const weeks = Array.from({ length: 8 }, (_, i) => {
+    const start = addDays(first, i * 7), stop = addDays(start, 6);
+    const rows = entries.filter((c) => c.date >= start && c.date <= stop);
+    return { start, easy: rows.filter((c) => /easy|moderate/i.test(c.intensity ?? '')).reduce((n, c) => n + c.durationMin, 0),
+      hard: rows.filter((c) => /hard/i.test(c.intensity ?? '')).reduce((n, c) => n + c.durationMin, 0),
+      unknown: rows.filter((c) => !/easy|moderate|hard/i.test(c.intensity ?? '')).reduce((n, c) => n + c.durationMin, 0) };
+  });
+  const max = Math.max(1, ...weeks.map((w) => w.easy + w.hard + w.unknown));
+  const W = 340, H = 160;
+  const bars = weeks.map((w, i) => {
+    const x = 12 + i * 40, scale = 125 / max;
+    return `<rect x="${x}" y="${135 - w.easy * scale}" width="23" height="${w.easy * scale}" class="cardio-easy"/><rect x="${x}" y="${135 - (w.easy + w.hard) * scale}" width="23" height="${w.hard * scale}" class="cardio-hard"/><rect x="${x}" y="${135 - (w.easy + w.hard + w.unknown) * scale}" width="23" height="${w.unknown * scale}" class="cardio-unknown"/>`;
+  }).join('');
+  const table = h('table', { class: 'ex-table' }, h('thead', null, h('tr', null, ...['Week of', 'Easy / moderate', 'Hard', 'Unspecified'].map((x) => h('th', { scope: 'col' }, x)))),
+    h('tbody', null, weeks.map((w) => h('tr', null, h('th', { scope: 'row' }, w.start.slice(5)), h('td', null, `${w.easy} min`), h('td', null, `${w.hard} min`), h('td', null, `${w.unknown} min`)))));
+  return h('section', { class: 'cardio-progress' }, h('div', { class: 'row between' }, h('h2', null, 'Cardio minutes'), h('button', { class: 'btn', onclick: () => void cardioSheet({ onSaved: () => { location.hash = '#train'; } }) }, 'Log cardio')),
+    h('p', { class: 'note' }, 'Eight calendar weeks, including this partial week. Effort is self-reported; unspecified sessions are shown separately.'),
+    h('div', { class: 'cardio-chart', html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly cardio minutes, details in the table below">${bars}<text x="12" y="155" class="tr-label">${first.slice(5)}</text><text x="320" y="155" text-anchor="end" class="tr-label">This week</text></svg>` }),
+    h('p', { class: 'note' }, 'Blue: easy or moderate. Amber: hard. Grey: effort unspecified.'), table);
+}

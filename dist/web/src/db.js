@@ -1,12 +1,12 @@
 // IndexedDB storage. Every write is committed to the device before the UI reports it as saved.
 
-                                                     
+
 
 export const DB_NAME = 'strength-ledger';
 const VERSION = 1;
 
 /** Synced tables, plus local-only stores: the upload queue and device settings. */
-                                                   
+
 
 let dbPromise                              = null;
 

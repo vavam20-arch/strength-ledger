@@ -4,9 +4,9 @@
 
 import { get } from './db.js';
 import { save } from './store.js';
-                                                            
 
-                                                   
+
+
 const LIGHT_BAR = '#f4f5f6';
 const DARK_BAR = '#0d1013';
 

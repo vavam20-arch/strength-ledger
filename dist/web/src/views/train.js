@@ -1,11 +1,14 @@
 // Train tab: this week's workouts, today's suggestion, open sessions from the previous plan, morning weigh-in.
 
-import { fill, h, icon, toast } from '../ui.js';
+import { fill, h, icon, sheet, toast } from '../ui.js';
 import { exerciseName, plateOf, sessionSlots, weekBoard, weekProgress, workoutName,               } from '../coach.js';
 import { plannedMuscles } from '../../../src/muscle-preview.js';
 import { DELOAD_ID, programById,                           } from '../../../src/program/programs.js';
 import { allSessions, measurements, save, setsForSession,                     } from '../store.js';
 import { addDays, daysBetween, shortDate, today, weekKey } from '../dates.js';
+import { syncSoon } from '../sync-client.js';
+import { get } from '../db.js';
+
 import { cardioSheet, cardioThisWeek } from './cardio.js';
 import { musclePreviewRow } from './muscle-preview.js';
 
@@ -14,8 +17,9 @@ export async function renderTrain(root             )                {
   const items = all.filter((i) => !i.template.optional);
   const optional = all.filter((i) => i.template.optional);
   const end = addDays(week, 6);
-  const daysLeft = daysBetween(today(), end);
-  const doneCount = items.filter((i) => i.status === 'done').length;
+  const daysLeft = daysBetween(today(), end) + 1;
+  const activeItems = items.filter((i) => !i.skipped);
+  const doneCount = activeItems.filter((i) => i.status === 'done').length;
   const sugg = all.find((i) => i.template.key === suggestion);
   const upcomingMuscles = sugg ? plannedMuscles(
     sugg.session ? sessionSlots(sugg.session) : sugg.template.slots,
@@ -32,8 +36,8 @@ export async function renderTrain(root             )                {
   const pace = wp.left === 0
     ? 'Every planned set is done. Nice week.'
     : wp.daysLeft === 1
-      ? `${wp.left} sets left to finish tonight.`
-      : `${wp.left} sets left: about ${wp.perDay} a day through Sunday (one workout is ${Math.min(...sizes) === Math.max(...sizes) ? Math.min(...sizes) : `${Math.min(...sizes)}–${Math.max(...sizes)}`}).`;
+      ? `${wp.left} planned sets remain. You can adjust the week rather than rush to finish tonight.`
+      : `${wp.left} planned sets remain across ${wp.daysLeft} days including today. Adapt the plan to your recovery and available time.`;
   const hero = sugg
     ? h('a', {
         class: 'hero-card t-next',
@@ -46,14 +50,15 @@ export async function renderTrain(root             )                {
         h('span', { class: 'hero-title' }, sugg.template.name),
         h('span', { class: 'hero-sub' }, `${sugg.template.focus}, ${sugg.planned} sets${sugg.done ? `, ${sugg.done} done` : ''}`),
         h('span', { class: 'hero-go', 'aria-hidden': 'true' }, sugg.status === 'in-progress' ? 'Continue' : 'Start'))
-    : h('div', { class: 'card done-card t-next' }, h('strong', null, `All ${items.length} workouts are done this week.`), h('p', { class: 'muted' }, 'Use the rest of the week for cardio, core or recovery.'));
+    : h('div', { class: 'card done-card t-next' }, h('strong', null, activeItems.length ? `All ${activeItems.length} planned workouts are done this week.` : 'Your planned week is closed.'), h('p', { class: 'muted' }, 'Use the rest of the week for cardio, core or recovery.'));
 
   fill(root,
     h('header', { class: 'page-head train-head' },
       h('a', { class: 'program-line', href: '#more' }, programLine(plan).flatMap((t, i) => (i ? [' ', h('span', null, t)] : [h('span', null, t)]))),
       h('div', { class: 'week-title' },
-        h('h1', null, `Week of ${shortDate(week)}`),
+        h('div', null, h('h1', null, 'Your training week'), h('p', { class: 'muted' }, `Week of ${shortDate(week)}`)),
         h('p', { class: 'week-pct', 'aria-label': `${wp.pct}% of this week's sets done` }, `${wp.pct}`, h('span', null, '%')))),
+    h('button', { class: 'btn week-adjust', onclick: () => adjustWeek(week, items, () => void renderTrain(root)) }, 'Adjust week'),
     // Phone: one column in priority order. Mac: the work on the left, the week's status on the right.
     h('div', { class: 'cols train' },
       h('div', { class: 'col' },
@@ -77,10 +82,10 @@ export async function renderTrain(root             )                {
           : null),
       h('div', { class: 'col' },
         h('section', { class: 'week-block t-week', 'aria-label': 'Week progress' },
-          barbell(items),
+          barbell(activeItems),
           h('p', { class: 'week-line' },
             h('span', { class: 'ws' }, h('strong', null, `${wp.done}`), ` of ${wp.planned} sets`),
-            h('span', { class: 'ws' }, h('strong', null, `${doneCount}`), ` of ${items.length} workouts`),
+            h('span', { class: 'ws' }, h('strong', null, `${doneCount}`), ` of ${activeItems.length} workouts`),
             h('span', { class: 'ws' }, daysLeft === 0 ? h('strong', null, 'Last') : h('strong', null, `${daysLeft}`), daysLeft === 0 ? ' day, ends tonight' : ` day${daysLeft === 1 ? '' : 's'} left`)),
           h('p', { class: `week-pace${wp.left && wp.perDay > Math.max(...sizes) ? ' hard' : ''}` }, pace)),
         blockNotice(plan),
@@ -119,7 +124,7 @@ function blockNotice(plan          )                     {
   if (plan.week === plan.block.weeks && plan.next) {
     return h('a', { class: 'block-note t-note', href: '#more' },
       h('strong', null, `Last week of this block. Next up: ${blockName(plan.next)}.`),
-      h('span', { class: 'muted' }, `Starts Monday ${shortDate(plan.next.start)}. Change it in More.`));
+      h('span', { class: 'muted' }, `Starts Monday ${shortDate(plan.next.start)}. Change it in Settings.`));
   }
   return null;
 }
@@ -171,7 +176,7 @@ function barbell(items            )              {
 
 function weekRow(i          , suggested         )                {
   const pct = Math.round((Math.min(i.done, i.planned) / i.planned) * 100);
-  const status = i.status === 'done'
+  const status = i.skipped ? h('span', { class: 'wr-status' }, 'Skipped') : i.status === 'done'
     ? h('span', { class: 'wr-status done' }, icon('check'), 'Done')
     : i.status === 'in-progress'
       ? h('span', { class: 'wr-status count' }, `${i.done}/${i.planned}`)
@@ -206,3 +211,16 @@ function weighInCard(date        )              {
 }
 
 export const weekOf = (d        )         => weekKey(d);
+
+async function adjustWeek(week        , items            , refresh            )                {
+  const choices = items.map((item) => ({ item, input: h('input', { type: 'checkbox', checked: !item.skipped, 'aria-label': `Keep ${item.template.name}` }) }));
+  const form = h('form', { class: 'stack', onsubmit: async (event       ) => {
+    event.preventDefault();
+    const skipped = choices.filter((x) => !x.input.checked).map((x) => x.item.template.key);
+    await save              ('settings', { id: `week-adjustment:${week}`, skipped });
+    syncSoon(); modal.close(); refresh(); toast('Week adjusted. Logged sets are preserved.');
+  } }, h('p', null, 'Keep the workouts you want in this week’s plan. Unchecked workouts stay accessible but are excluded from the planned-week score. Logged sets and history are preserved.'),
+    choices.map(({ item, input }) => h('label', { class: 'adjust-choice' }, input, h('span', null, item.template.name, h('span', { class: 'muted' }, `${item.done}/${item.planned} sets logged`)))),
+    h('button', { class: 'btn primary', type: 'submit' }, 'Save this week'));
+  const modal = sheet('Adjust this week', form);
+}

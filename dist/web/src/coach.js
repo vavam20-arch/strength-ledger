@@ -1,22 +1,22 @@
 // Connects the progression rules to the data on this device: targets, the miss ladder and the week board.
 
 import { EMPTY_STATE, evaluate, recommend,                                 } from '../../src/engine.js';
-                                                                   
+
 import { buildExercise, CATALOG_NAMES, HISTORY_ALIASES, slugify } from '../../src/import/catalog.js';
 import { USER_DECISIONS } from '../../src/decisions.js';
 import { EXERCISE_NAMES, LEGACY_WORKOUTS, PATTERN,                                  } from '../../src/program/block1.js';
 import { allProgramExerciseIds, DELOAD_ID, DEFAULT_SCHEDULE, findTemplate, isDeloadKey, planForWeek, regionsOf, scheduleProgram,                                        } from '../../src/program/programs.js';
 import { stepEasier } from '../../src/engine.js';
 import { get } from './db.js';
-                                                            
+
 import { bus, getSession, latestBodyweight, save, sessionsInWeek, setsBetween, setsForExercise, setsForSession,                                               } from './store.js';
 import { addDays, today, weekKey } from './dates.js';
 
 // ---------- programs and the block schedule ----------
-                          
-                 
-                  
- 
+
+
+
+
 /** The block schedule, synced between devices (the agreed plan until changed). */
 export async function getSchedule()                   {
   const rec = await get                                        ('settings', 'schedule');
@@ -34,7 +34,7 @@ export const workoutByKey = (key        )                              => findTe
 export const workoutName = (key        )         => workoutByKey(key)?.name ?? LEGACY_WORKOUTS[key] ?? key;
 
 /** Weight-plate color family for a workout: press red, back blue, legs yellow; anything else steel. */
-                      
+
 export const plateOf = (template        )        => {
   const t = findTemplate(template);
   if (t) return t.plate;
@@ -192,18 +192,21 @@ export function slotsFromSets(sets          )         {
 }
 
 // ---------- week board ----------
-                           
-                            
-                             
-                  
-               
-                                                 
- 
+
+
+
+
+
+
+
+
 
 export async function weekBoard(week         = weekKey(today()))                                                                                          {
   const plan = await planFor(week);
   const program = plan.program;
   const sessions = (await sessionsInWeek(week)).filter((s) => s.programId === program.id);
+  const adjustment = await get              ('settings', `week-adjustment:${week}`);
+  const skipped = new Set(Array.isArray(adjustment?.['skipped']) ? adjustment['skipped']             : []);
   const items             = [];
   for (const tmpl of program.workouts) {
     const session = sessions.filter((s) => s.template === tmpl.key).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
@@ -219,7 +222,7 @@ export async function weekBoard(week         = weekKey(today()))                
       }
     }
     const status = !session || done === 0 ? (session?.status === 'finished' ? 'done' : 'not-started') : done >= planned || session.status === 'finished' ? 'done' : 'in-progress';
-    items.push({ template: tmpl, session, planned, done, status });
+    items.push({ template: tmpl, session, planned, done, status, skipped: skipped.has(tmpl.key) });
   }
   // Suggest the next workout in order that is not done and does not repeat yesterday's main regions.
   const yesterday = addDays(today(), -1);
@@ -227,7 +230,7 @@ export async function weekBoard(week         = weekKey(today()))                
   const ySets = (await setsBetween(yesterday, yesterday)).filter((s) => s.completed && s.kind !== 'warmup');
   const recent = (await Promise.all([...new Set(ySets.map((s) => s.sessionId))].map((id) => getSession(id)))).filter((s)                  => !!s);
   const avoid = new Set        (recent.flatMap((s) => [...regionsForSession(s.template)]));
-  const open = program.suggestedOrder.map((k) => items.find((i) => i.template.key === k) ).filter((i) => i && i.status !== 'done');
+  const open = program.suggestedOrder.map((k) => items.find((i) => i.template.key === k) ).filter((i) => i && i.status !== 'done' && !i.skipped);
   const required = open.filter((i) => !i.template.optional);
   const inProgress = open.find((i) => i.status === 'in-progress' && i.session?.date === today());
   const fresh = (i          ) => ![...regionsForSession(i.template.key)].some((r) => avoid.has(r));
@@ -245,17 +248,17 @@ function regionsForSession(template        )              {
 }
 
 /** Planned sets for the week vs sets logged toward them, and the pace needed to finish by Sunday. */
-                               
-               
-                  
-              
-               
-                                      
-                 
- 
+
+
+
+
+
+
+
+
 export function weekProgress(items            , week        )               {
   // Optional days are a bonus: they don't count toward the week's completion.
-  const req = items.filter((i) => !i.template.optional);
+  const req = items.filter((i) => !i.template.optional && !i.skipped);
   const planned = req.reduce((n, i) => n + i.planned, 0);
   const done = req.reduce((n, i) => n + Math.min(i.done, i.planned), 0);
   const left = Math.max(0, planned - done);

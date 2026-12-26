@@ -4,17 +4,17 @@
 import { importFitbod } from '../../src/import/fitbod.js';
 import { importEarlierApp } from '../../src/import/earlier-app.js';
 import { USER_DECISIONS as UD } from '../../src/decisions.js';
-                                                              
+
 import { saveMany,                 } from './store.js';
 import { weekKey } from './dates.js';
 
-                                
-                 
-                   
-                                 
-                
-                   
- 
+
+
+
+
+
+
+
 
 export async function importFile(file      , onProgress                        )                         {
   const bytes = new Uint8Array(await file.arrayBuffer());

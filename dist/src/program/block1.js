@@ -1,35 +1,35 @@
 // Block 1 (proposed, 27 Oct 2026): Push / Pull / Legs × 2 on a flexible Monday–Sunday week.
 // Weighted toward back, delts and chest; knee-aware legs. 6 progressing weeks would be 5 + a deload.
 
-                                              
+
 import { slugify } from '../import/catalog.js';
 
 /** Weight-plate color family: Push/press red, Pull/back blue, Legs yellow; anything else steel. */
-                                                       
 
-                                  
-              
-               
-                
-                
-               
-                                                                
-                     
- 
 
-                          
-             
-               
-                                             
-                      
-                         
-                     
-                     
-                           
-                              
- 
 
-                                                                                        
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /** Exercise ID → display name, for every exercise used by a program. */
 export const EXERCISE_NAMES                         = {};

@@ -2,7 +2,7 @@
 // Exercises are identified by their exact name. Names that differ between Fitbod and the earlier app
 // are only linked when the user confirms a suggestion (see LINK_SUGGESTIONS).
 
-                                                                 
+
 
 export const slugify = (name        )         =>
   name
