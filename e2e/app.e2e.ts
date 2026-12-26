@@ -124,7 +124,7 @@ test('logging sets: one tap, done as planned, edited reps, extra set; saved thro
   await first.getByRole('button', { name: 'Log set 2' }).click();
   await first.getByRole('button', { name: 'Log set 3' }).click();
   await phone.waitForFunction(() => document.querySelectorAll('.slot')[0]?.querySelectorAll('.check.on').length === 3);
-  await phone.locator('.completed-lift').first().locator('summary').click();
+  await phone.locator('.completed-lift').first().locator(':scope > summary').click();
   await first.getByRole('button', { name: 'Extra set' }).click();
   await first.getByRole('button', { name: 'Log set +1' }).click();
   await phone.waitForFunction(() => document.querySelectorAll('.slot')[0]?.querySelectorAll('.check.on').length === 4);
@@ -188,7 +188,13 @@ let syncKey = '';
 test('sync: the iPhone turns sync on and uploads everything it saved offline', async () => {
   await phone.goto(server.url + '/#more');
   await phone.getByLabel('Setup code').fill(SETUP.toLowerCase());
+  const setupResponse = phone.waitForResponse((r) => r.url().endsWith('/api/setup'));
   await phone.getByRole('button', { name: 'Turn on sync' }).click();
+  const response = await setupResponse;
+  assert.equal(response.status(), 200, 'test-only pairing request succeeds');
+  await phone.waitForTimeout(300);
+  await phone.reload();
+  await phone.getByRole('button', { name: 'Show key', exact: true }).click();
   syncKey = ((await phone.locator('code.key').first().textContent()) ?? '').trim();
   assert.match(syncKey, /^[A-Z0-9]{5}(-[A-Z0-9]{5}){5}$/);
   await syncNow(phone);
@@ -511,6 +517,8 @@ test('appearance: choose Dark on the phone; it sticks after a reload and the Mac
 });
 
 test('how to: the RDL card shows cues offline-ready and plays the demo inside the app on tap', async () => {
+  await phoneCtx.setOffline(false);
+  assert.equal(await phone.evaluate(() => navigator.onLine), true, 'tutorial test is online');
   // Stand in for YouTube so the test never leaves this machine.
   await phone.route(/ytimg\.com|youtube-nocookie\.com/, (r) =>
     r.request().resourceType() === 'image'
@@ -530,6 +538,7 @@ test('how to: the RDL card shows cues offline-ready and plays the demo inside th
   await shot(phone, '17-howto');
   // The quick demo: a Short that starts muted and loops.
   await dialog.getByRole('button', { name: /Play the quick demo/ }).click();
+  assert.equal(await dialog.locator('.howto-offline').count(), 0, 'online tutorial uses the player');
   assert.match((await dialog.locator('iframe').getAttribute('src')) ?? '', /\/embed\/OVd1pq1cAvE\?autoplay=1&mute=1&loop=1&playlist=OVd1pq1cAvE&playsinline=1/);
   // The full tutorial is one tap away.
   await dialog.getByRole('button', { name: 'Watch the full tutorial' }).click();

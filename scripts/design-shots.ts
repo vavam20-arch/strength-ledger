@@ -51,7 +51,7 @@ try {
       await p.locator('.slot').last().scrollIntoViewIfNeeded(); await shot('workout-scrolled');
       await p.getByRole('navigation', { name: 'Workout navigation' }).getByRole('button', { name: 'Exercises' }).click(); await shot('overview');
       await p.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
-      await p.goto(srv.url + '/#body'); await p.locator('.group-card').first().waitFor(); await shot('strength');
+      await p.goto(srv.url + '/#body'); await p.getByRole('button', { name: 'Strength', exact: true }).click(); await p.locator('.group-card').first().waitFor(); await shot('strength');
       await p.getByRole('button', { name: 'Body', exact: true }).click(); await p.locator('.body-content').waitFor(); await shot('body');
       await p.getByRole('button', { name: 'Cardio', exact: true }).click(); await p.locator('.cardio-progress').waitFor(); await shot('cardio');
       await p.goto(srv.url + '/#history'); await p.locator('.calendar').waitFor(); await shot('history');
