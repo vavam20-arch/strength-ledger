@@ -537,6 +537,48 @@ test('how to: the RDL card shows cues offline-ready and plays the demo inside th
   await phone.unroute(/ytimg\.com|youtube-nocookie\.com/);
 });
 
+test('muscles up next is read-only and follows the swapped, remaining plan offline', async () => {
+  const [ctx, previewPhone] = await newDevice('phone');
+  try {
+    const opener = previewPhone.getByRole('button', { name: 'View muscles' });
+    const dialog = previewPhone.getByRole('dialog', { name: 'Muscles up next' });
+    await opener.waitFor();
+    assert.ok(await opener.evaluate((el) => el.getBoundingClientRect().height >= 48), 'the preview has a thumb-sized target');
+    await opener.click();
+    await dialog.waitFor();
+    assert.equal(await countIn(previewPhone, 'sessions'), 0, 'previewing does not start a workout');
+    assert.ok(await noSideScroll(previewPhone));
+    await previewPhone.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+
+    await previewPhone.goto(server.url + '/#start/pull-a');
+    const first = previewPhone.locator('.slot').first();
+    const weight = first.getByRole('textbox', { name: 'Set 1 weight' });
+    await weight.fill('150');
+    await weight.press('Enter');
+    await first.getByRole('button', { name: 'Log set 1' }).click();
+    await first.getByRole('button', { name: 'Set 1 logged; tap to undo' }).waitFor();
+    await previewPhone.getByRole('button', { name: 'Swap Machine Rear Delt Fly' }).click();
+    await previewPhone.getByRole('dialog', { name: 'Swap Machine Rear Delt Fly' }).getByRole('button', { name: /^Cable Face Pull/ }).click();
+    await previewPhone.getByRole('heading', { name: 'Cable Face Pull' }).waitFor();
+    await previewPhone.goto(server.url + '/#train');
+    await opener.waitFor();
+    await previewPhone.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await ctx.setOffline(true);
+    await previewPhone.reload();
+    await opener.click();
+    await dialog.getByText('Pull A, 12 sets still planned').waitFor();
+    await dialog.locator('summary', { hasText: 'Traps' }).click();
+    const traps = dialog.locator('details', { hasText: 'Traps' });
+    await traps.getByText('Cable Face Pull', { exact: true }).waitFor();
+    assert.match((await traps.textContent()) ?? '', /1\.5 set credits.*3 sets, supporting/);
+    assert.equal(await dialog.getByText('Machine Rear Delt Fly', { exact: true }).count(), 0);
+    assert.equal(await countIn(previewPhone, 'sets'), 1, 'the preview does not log any sets');
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('no errors in the browser console', () => {
   assert.deepEqual(errors, []);
 });

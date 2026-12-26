@@ -110,6 +110,7 @@
   /* Shape, sizes, motion, layers */
   --radius-tag: 6px; --radius-control: 10px; --radius-block: 14px; --radius-sheet: 20px;
   --control-h: 2.75rem;      /* 44 */
+  --control-h-touch: 48px;
   --control-h-lg: 3rem;      /* 48: anything tapped mid-set */
   --rail-w: 15rem;
   --duration-fast: 120ms; --duration-base: 200ms; --duration-slow: 280ms;
@@ -324,6 +325,19 @@ html [hidden] { display: none; }
 .hero-go { grid-column: 3; grid-row: 1 / span 3; display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-5); border-radius: var(--radius-control); background: var(--color-action); color: var(--color-action-text); font-weight: 700; }
 .done-card { gap: var(--space-1); }
 .done-card strong { font-size: var(--text-lg); }
+
+.t-muscles { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-block: 1px solid var(--color-rule); }
+.t-muscles .section-title { margin-bottom: var(--space-1); }
+.t-muscles .btn { min-height: var(--control-h-touch); padding-inline: var(--space-2); font-size: var(--text-sm); }
+.planned-muscles { border-top: 1px solid var(--color-rule); }
+.planned-muscle { border-bottom: 1px solid var(--color-rule); }
+.planned-muscle summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); min-height: var(--control-h-touch); padding: var(--space-2) 0; cursor: pointer; }
+.planned-muscle summary::-webkit-details-marker { display: none; }
+.planned-muscle[open] summary .ico { transform: rotate(180deg); }
+.planned-muscle .plain-list { padding: 0 var(--space-2) var(--space-2); }
+.planned-muscle .plain-list li { padding-block: var(--space-2); }
+.planned-muscle li .note { flex-shrink: 0; }
+.planned-credit { font-variant-numeric: tabular-nums; }
 
 /* The week as a loaded barbell. */
 .week-block { display: grid; gap: var(--space-2); }
@@ -668,7 +682,7 @@ html [hidden] { display: none; }
 
 /* Train on a phone: both columns flow as one, in priority order. */
 .cols.train > .col { display: contents; }
-.t-next { order: 1; } .t-week { order: 2; } .t-note { order: 3; } .t-weigh { order: 4; } .t-list { order: 5; }
+.t-next, .t-muscles { order: 1; } .t-week { order: 2; } .t-note { order: 3; } .t-weigh { order: 4; } .t-list { order: 5; }
 .t-optional { order: 6; } .t-cardio { order: 7; } .t-legacy { order: 8; }
 
 @media (min-width: 64rem) {

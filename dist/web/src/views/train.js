@@ -1,11 +1,13 @@
 // Train tab: this week's workouts, today's suggestion, open sessions from the previous plan, morning weigh-in.
 
 import { fill, h, icon, toast } from '../ui.js';
-import { plateOf, weekBoard, weekProgress, workoutName,               } from '../coach.js';
+import { exerciseName, plateOf, sessionSlots, weekBoard, weekProgress, workoutName,               } from '../coach.js';
+import { plannedMuscles } from '../../../src/muscle-preview.js';
 import { DELOAD_ID, programById,                           } from '../../../src/program/programs.js';
-import { allSessions, measurements, save,                     } from '../store.js';
+import { allSessions, measurements, save, setsForSession,                     } from '../store.js';
 import { addDays, daysBetween, shortDate, today, weekKey } from '../dates.js';
 import { cardioSheet, cardioThisWeek } from './cardio.js';
+import { musclePreviewRow } from './muscle-preview.js';
 
 export async function renderTrain(root             )                {
   const { week, items: all, suggestion, plan } = await weekBoard();
@@ -15,6 +17,11 @@ export async function renderTrain(root             )                {
   const daysLeft = daysBetween(today(), end);
   const doneCount = items.filter((i) => i.status === 'done').length;
   const sugg = all.find((i) => i.template.key === suggestion);
+  const upcomingMuscles = sugg ? plannedMuscles(
+    sugg.session ? sessionSlots(sugg.session) : sugg.template.slots,
+    sugg.session ? await setsForSession(sugg.session.id) : [],
+    exerciseName,
+  ) : null;
   const sizes = items.map((i) => i.planned);
   const legacyOpen = (await allSessions()).filter((s) => s.status === 'open' && s.programId == null).sort((a, b) => b.date.localeCompare(a.date));
   const todayIso = today();
@@ -51,6 +58,7 @@ export async function renderTrain(root             )                {
     h('div', { class: 'cols train' },
       h('div', { class: 'col' },
         hero,
+        sugg && upcomingMuscles ? musclePreviewRow(sugg.template.name, upcomingMuscles, !!sugg.session) : null,
         h('section', { class: 't-list', 'aria-labelledby': 'week-list-title' },
           h('h2', { class: 'section-title', id: 'week-list-title' }, 'This week'),
           h('ul', { class: 'week-list' }, items.map((i) => weekRow(i, i.template.key === suggestion)))),
