@@ -53,7 +53,9 @@ async function render()                {
     else if (r.name === 'body') await renderBody(main);
     else if (r.name === 'more') await renderMore(main);
     else await renderTrain(main);
-    lastRoute = `${r.name}:${r.id ?? ''}`;
+    const routeKey = `${r.name}:${r.id ?? ''}`;
+    if (lastRoute !== routeKey && r.name !== 'workout') window.scrollTo({ top: 0, behavior: 'instant' });
+    lastRoute = routeKey;
   } catch (e) {
     fill(main, h('div', { class: 'card' }, h('h2', null, 'This screen didn’t load'), h('p', null, (e         ).message), h('p', { class: 'note' }, 'Your saved data is not affected. Try again, or reload the app.')));
     console.error(e);

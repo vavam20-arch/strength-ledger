@@ -792,3 +792,10 @@ html [hidden] { display: none; }
   .body-content .body-top .spark { grid-column: 1 / -1; grid-row: auto; }
 }
 @media (max-width: 25rem) { .completed-lift > summary > .muted { display: none; } .rest-timer { gap: var(--space-2); } .rest-timer .timer-label { width: 100%; } }
+/* Show the actionable week list before the summary on a phone. */
+.t-list { order: 2; }
+.t-week { order: 3; }
+.t-note { order: 4; }
+.t-optional { order: 5; }
+.t-weigh { order: 6; }
+.body-content .weigh-row input[type='date'] { flex-basis: 9.5rem; min-width: 9.5rem; }

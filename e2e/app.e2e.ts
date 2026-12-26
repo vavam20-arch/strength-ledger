@@ -615,6 +615,7 @@ test('focused workout: drafts survive reload, equipment locks after logging, sti
     const box = await back.boundingBox();
     assert.ok(box && box.y >= 0 && box.y < 180, 'sticky return remains in the viewport');
     await back.click(); await page.locator('.hero-card').waitFor();
+    assert.equal(await page.evaluate(() => window.scrollY), 0, 'returning to the week opens at the top');
     assert.ok(await noSideScroll(page));
   } finally { await ctx.close(); }
 });

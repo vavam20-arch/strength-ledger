@@ -183,6 +183,7 @@ export async function renderWorkout(root             , id        )              
   );
   if (!visited.has(id)) {
     visited.add(id);
+    window.scrollTo({ top: 0, behavior: 'instant' });
     const key = nextUnfinished(slots, sets);
     if (key && sets.length) requestAnimationFrame(() => root.querySelector             (`[data-slot-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'start' }));
   }

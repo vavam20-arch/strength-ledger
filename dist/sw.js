@@ -1,6 +1,6 @@
 // Strength Ledger service worker: keeps the app usable with no signal.
 // The build fills in the version and the offline file list.
-const VERSION = '45c65f9620';
+const VERSION = '3ea39c4276';
 const CACHE = `ledger-${VERSION}`;
 const FILES = [
  "./",
