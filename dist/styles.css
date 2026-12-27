@@ -770,10 +770,6 @@ html [hidden] { display: none; }
 .cardio-easy { fill: var(--color-focus); }
 .cardio-hard { fill: var(--color-warn); }
 .cardio-unknown { fill: var(--color-text-subtle); }
-.adjust-choice { display: flex; align-items: center; min-height: var(--control-h-touch); gap: var(--space-3); padding-block: var(--space-2); border-bottom: 1px solid var(--color-rule); }
-.adjust-choice input { width: 1.25rem; height: 1.25rem; accent-color: var(--color-focus); }
-.adjust-choice span span { display: block; font-size: var(--text-sm); }
-.week-adjust { justify-self: start; }
 .exercise-results { min-width: 0; }
 .exercise-results .hist-row { gap: var(--space-4); }
 .exercise-results .hist-row > span { min-width: 0; }

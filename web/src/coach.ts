@@ -198,15 +198,12 @@ export interface WeekItem {
   planned: number;
   done: number;
   status: 'not-started' | 'in-progress' | 'done';
-  skipped?: boolean;
 }
 
 export async function weekBoard(week: string = weekKey(today())): Promise<{ week: string; items: WeekItem[]; suggestion: string | null; plan: WeekPlan }> {
   const plan = await planFor(week);
   const program = plan.program;
   const sessions = (await sessionsInWeek(week)).filter((s) => s.programId === program.id);
-  const adjustment = await get<SyncedRecord>('settings', `week-adjustment:${week}`);
-  const skipped = new Set(Array.isArray(adjustment?.['skipped']) ? adjustment['skipped'] as string[] : []);
   const items: WeekItem[] = [];
   for (const tmpl of program.workouts) {
     const session = sessions.filter((s) => s.template === tmpl.key).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
@@ -222,7 +219,7 @@ export async function weekBoard(week: string = weekKey(today())): Promise<{ week
       }
     }
     const status = !session || done === 0 ? (session?.status === 'finished' ? 'done' : 'not-started') : done >= planned || session.status === 'finished' ? 'done' : 'in-progress';
-    items.push({ template: tmpl, session, planned, done, status, skipped: skipped.has(tmpl.key) });
+    items.push({ template: tmpl, session, planned, done, status });
   }
   // Suggest the next workout in order that is not done and does not repeat yesterday's main regions.
   const yesterday = addDays(today(), -1);
@@ -230,7 +227,7 @@ export async function weekBoard(week: string = weekKey(today())): Promise<{ week
   const ySets = (await setsBetween(yesterday, yesterday)).filter((s) => s.completed && s.kind !== 'warmup');
   const recent = (await Promise.all([...new Set(ySets.map((s) => s.sessionId))].map((id) => getSession(id)))).filter((s): s is AppSession => !!s);
   const avoid = new Set<Region>(recent.flatMap((s) => [...regionsForSession(s.template)]));
-  const open = program.suggestedOrder.map((k) => items.find((i) => i.template.key === k)!).filter((i) => i && i.status !== 'done' && !i.skipped);
+  const open = program.suggestedOrder.map((k) => items.find((i) => i.template.key === k)!).filter((i) => i && i.status !== 'done');
   const required = open.filter((i) => !i.template.optional);
   const inProgress = open.find((i) => i.status === 'in-progress' && i.session?.date === today());
   const fresh = (i: WeekItem) => ![...regionsForSession(i.template.key)].some((r) => avoid.has(r));
@@ -258,7 +255,7 @@ export interface WeekProgress {
 }
 export function weekProgress(items: WeekItem[], week: string): WeekProgress {
   // Optional days are a bonus: they don't count toward the week's completion.
-  const req = items.filter((i) => !i.template.optional && !i.skipped);
+  const req = items.filter((i) => !i.template.optional);
   const planned = req.reduce((n, i) => n + i.planned, 0);
   const done = req.reduce((n, i) => n + Math.min(i.done, i.planned), 0);
   const left = Math.max(0, planned - done);
