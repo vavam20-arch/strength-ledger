@@ -620,6 +620,22 @@ test('focused workout: drafts survive reload, equipment locks after logging, sti
   } finally { await ctx.close(); }
 });
 
+test('the original weekly plan stays accountable and ignores legacy adjustment settings', async () => {
+  const [ctx, page] = await newDevice('phone');
+  try {
+    await page.evaluate(async () => {
+      const store = await import('/web/src/store.js');
+      await store.save('settings', { id: 'week-adjustment:2026-11-02', skipped: ['push-a', 'pull-a', 'legs-a', 'push-b', 'pull-b', 'legs-b'] });
+    });
+    await page.goto(server.url + '/#train'); await page.reload();
+    await page.locator('.hero-card').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Adjust week', exact: true }).count(), 0);
+    assert.equal(await page.locator('.week-row').count(), 6);
+    assert.match((await page.locator('.week-line').textContent()) ?? '', /0 of 83 sets0 of 6 workouts/);
+    assert.equal(await page.getByText('Skipped', { exact: true }).count(), 0);
+  } finally { await ctx.close(); }
+});
+
 test('no errors in the browser console', () => {
   assert.deepEqual(errors, []);
 });

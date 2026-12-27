@@ -1,14 +1,11 @@
 // Train tab: this week's workouts, today's suggestion, open sessions from the previous plan, morning weigh-in.
 
-import { fill, h, icon, sheet, toast } from '../ui.ts';
+import { fill, h, icon, toast } from '../ui.ts';
 import { exerciseName, plateOf, sessionSlots, weekBoard, weekProgress, workoutName, type WeekItem } from '../coach.ts';
 import { plannedMuscles } from '../../../src/muscle-preview.ts';
 import { DELOAD_ID, programById, type Block, type WeekPlan } from '../../../src/program/programs.ts';
 import { allSessions, measurements, save, setsForSession, type AppMeasurement } from '../store.ts';
 import { addDays, daysBetween, shortDate, today, weekKey } from '../dates.ts';
-import { syncSoon } from '../sync-client.ts';
-import { get } from '../db.ts';
-import type { SyncedRecord } from '../../../src/sync/merge.ts';
 import { cardioSheet, cardioThisWeek } from './cardio.ts';
 import { musclePreviewRow } from './muscle-preview.ts';
 
@@ -18,7 +15,7 @@ export async function renderTrain(root: HTMLElement): Promise<void> {
   const optional = all.filter((i) => i.template.optional);
   const end = addDays(week, 6);
   const daysLeft = daysBetween(today(), end) + 1;
-  const activeItems = items.filter((i) => !i.skipped);
+  const activeItems = items;
   const doneCount = activeItems.filter((i) => i.status === 'done').length;
   const sugg = all.find((i) => i.template.key === suggestion);
   const upcomingMuscles = sugg ? plannedMuscles(
@@ -36,8 +33,8 @@ export async function renderTrain(root: HTMLElement): Promise<void> {
   const pace = wp.left === 0
     ? 'Every planned set is done. Nice week.'
     : wp.daysLeft === 1
-      ? `${wp.left} planned sets remain. You can adjust the week rather than rush to finish tonight.`
-      : `${wp.left} planned sets remain across ${wp.daysLeft} days including today. Adapt the plan to your recovery and available time.`;
+      ? `${wp.left} planned sets remain in the original program. Log what you complete; the full plan stays visible.`
+      : `${wp.left} planned sets remain across ${wp.daysLeft} days including today. Log your completed sets as you go; progress stays measured against the full program.`;
   const hero = sugg
     ? h('a', {
         class: 'hero-card t-next',
@@ -58,7 +55,6 @@ export async function renderTrain(root: HTMLElement): Promise<void> {
       h('div', { class: 'week-title' },
         h('div', null, h('h1', null, 'Your training week'), h('p', { class: 'muted' }, `Week of ${shortDate(week)}`)),
         h('p', { class: 'week-pct', 'aria-label': `${wp.pct}% of this week's sets done` }, `${wp.pct}`, h('span', null, '%')))),
-    h('button', { class: 'btn week-adjust', onclick: () => adjustWeek(week, items, () => void renderTrain(root)) }, 'Adjust week'),
     // Phone: one column in priority order. Mac: the work on the left, the week's status on the right.
     h('div', { class: 'cols train' },
       h('div', { class: 'col' },
@@ -176,7 +172,7 @@ function barbell(items: WeekItem[]): HTMLElement {
 
 function weekRow(i: WeekItem, suggested: boolean): HTMLLIElement {
   const pct = Math.round((Math.min(i.done, i.planned) / i.planned) * 100);
-  const status = i.skipped ? h('span', { class: 'wr-status' }, 'Skipped') : i.status === 'done'
+  const status = i.status === 'done'
     ? h('span', { class: 'wr-status done' }, icon('check'), 'Done')
     : i.status === 'in-progress'
       ? h('span', { class: 'wr-status count' }, `${i.done}/${i.planned}`)
@@ -211,16 +207,3 @@ function weighInCard(date: string): HTMLElement {
 }
 
 export const weekOf = (d: string): string => weekKey(d);
-
-async function adjustWeek(week: string, items: WeekItem[], refresh: () => void): Promise<void> {
-  const choices = items.map((item) => ({ item, input: h('input', { type: 'checkbox', checked: !item.skipped, 'aria-label': `Keep ${item.template.name}` }) }));
-  const form = h('form', { class: 'stack', onsubmit: async (event: Event) => {
-    event.preventDefault();
-    const skipped = choices.filter((x) => !x.input.checked).map((x) => x.item.template.key);
-    await save<SyncedRecord>('settings', { id: `week-adjustment:${week}`, skipped });
-    syncSoon(); modal.close(); refresh(); toast('Week adjusted. Logged sets are preserved.');
-  } }, h('p', null, 'Keep the workouts you want in this week’s plan. Unchecked workouts stay accessible but are excluded from the planned-week score. Logged sets and history are preserved.'),
-    choices.map(({ item, input }) => h('label', { class: 'adjust-choice' }, input, h('span', null, item.template.name, h('span', { class: 'muted' }, `${item.done}/${item.planned} sets logged`)))),
-    h('button', { class: 'btn primary', type: 'submit' }, 'Save this week'));
-  const modal = sheet('Adjust this week', form);
-}
