@@ -1,0 +1,17 @@
+name: Verify iPhone helper
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  helper:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core sync tests
+        run: swift test --package-path ios
+      - name: Build iPhone simulator app
+        run: xcodebuild -project ios/StrengthLedgerHealth.xcodeproj -scheme StrengthLedgerHealth -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath out/ios-build CODE_SIGNING_ALLOWED=NO build

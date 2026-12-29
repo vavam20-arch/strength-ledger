@@ -795,3 +795,9 @@ html [hidden] { display: none; }
 .t-optional { order: 5; }
 .t-weigh { order: 6; }
 .body-content .weigh-row input[type='date'] { flex-basis: 9.5rem; min-width: 9.5rem; }
+
+
+/* Read-only Apple Health session summaries. */
+.health-session { padding-block: var(--space-3); border-top: 1px solid var(--color-rule); overflow-wrap: anywhere; }
+.health-session p { margin-block: var(--space-2); }
+.health-session time { color: var(--color-text-subtle); font-size: var(--text-sm); }

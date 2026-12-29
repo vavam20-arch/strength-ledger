@@ -6,6 +6,10 @@
 // Work per request stays small (a few queries, no parsing of unchanged records) to fit the free plan's CPU limit.
 
 import { isTable, maxStamp, merge, sameRecord, type SyncedRecord } from '../../src/sync/merge.ts';
+import { makeClock, observe, tick } from '../../src/sync/hlc.ts';
+import { stamp } from '../../src/sync/merge.ts';
+import { toChange } from '../../src/sync/protocol.ts';
+import { parseWatchBatch, WATCH_PREFIX, WATCH_STATUS_ID } from '../../src/watch.ts';
 
 // ---- minimal platform types (no @cloudflare/workers-types dependency) ----
 export interface D1Result<T = Record<string, unknown>> {
@@ -215,11 +219,96 @@ async function getBackup(env: Env, name: string): Promise<Response> {
 }
 
 // ---- router ----
+// One companion with a write-only credential. It cannot read /api/sync or backups.
+interface WatchCredential { tokenHash: string | null; pairHash: string | null; expiresAt: number; pairedAt: string | null }
+const WATCH_AUTH = 'watch_credential';
+const secret = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function smallJson(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error('Missing JSON body.');
+  const chunks: Uint8Array[] = []; let size = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 65536) { await reader.cancel(); throw new Error('Body exceeds 64 KB.'); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function writeWatchRecords(env: Env, records: Array<Omit<SyncedRecord, '_v'>>): Promise<void> {
+  const clock = makeClock('watch-server');
+  const changes = [];
+  for (const rec of records) {
+    const old = await env.DB.prepare("SELECT data FROM records WHERE tbl = 'settings' AND id = ?").bind(rec.id).first<{ data: string }>();
+    const previous = old ? JSON.parse(old.data) as SyncedRecord : null;
+    if (previous) observe(clock, maxStamp(previous));
+    // A HealthKit UUID is immutable after deletion. A stale retry must not revive it.
+    if (previous?.deleted && !rec['deleted']) continue;
+    if (previous && Object.entries(rec).every(([k, v]) => JSON.stringify(previous[k]) === JSON.stringify(v))) continue;
+    changes.push(toChange('settings', stamp(rec as { id: string }, tick(clock))));
+  }
+  if (changes.length) {
+    const response = await sync(new Request('https://internal/api/sync', { method: 'POST', body: JSON.stringify({ changes, limit: 1 }) }), env);
+    if (!response.ok) throw new Error('Could not store Watch summaries.');
+    // Discard the pull response: the companion never receives other app records.
+    await response.body?.cancel();
+  }
+}
+async function watchApi(request: Request, env: Env, path: string): Promise<Response> {
+  const raw = await meta(env, WATCH_AUTH);
+  const credential: WatchCredential | null = raw ? JSON.parse(raw) as WatchCredential : null;
+  if (path === '/api/watch/pair' && request.method === 'POST') {
+    let body: { code?: unknown };
+    try { body = await smallJson(request) as typeof body; } catch { return fail(400, 'Enter a valid connection code.'); }
+    if (!credential?.pairHash || credential.expiresAt <= Date.now() || typeof body?.code !== 'string' || !equalHex(await sha256Hex(normaliseKey(body.code)), credential.pairHash)) return fail(401, 'Connection code is invalid or expired. Create a new one in Strength Ledger Settings.');
+    const token = secret(32), pairedAt = new Date().toISOString();
+    const next: WatchCredential = { tokenHash: await sha256Hex(token), pairHash: null, expiresAt: 0, pairedAt };
+    // Atomic compare-and-swap: concurrent exchanges cannot reuse a one-time code.
+    const claimed = await env.DB.prepare('UPDATE meta SET value = ? WHERE key = ? AND value = ? RETURNING value').bind(JSON.stringify(next), WATCH_AUTH, raw).first();
+    if (!claimed) return fail(409, 'Connection code has already been used or replaced.');
+    await writeWatchRecords(env, [{ id: WATCH_STATUS_ID, connected: true, pairedAt, lastSyncAt: null }]);
+    return json({ token, pairedAt });
+  }
+  if (path === '/api/watch/workouts' && request.method === 'POST') {
+    const token = /^Bearer\s+([a-f\d]{64})$/i.exec(request.headers.get('authorization') ?? '')?.[1];
+    if (!token || !credential?.tokenHash || !equalHex(await sha256Hex(token), credential.tokenHash)) return fail(401, 'Reconnect the iPhone companion from Settings.');
+    let batch;
+    try { batch = parseWatchBatch(await smallJson(request)); } catch { return fail(400, 'Invalid workout summary batch. Nothing was imported.'); }
+    await writeWatchRecords(env, [
+      ...batch.upserts.map((workout) => ({ id: WATCH_PREFIX + workout.id, kind: 'watch-workout', workout })),
+      ...batch.deletedIds.map((id) => ({ id: WATCH_PREFIX + id, kind: 'watch-workout', deleted: true })),
+      { id: WATCH_STATUS_ID, connected: true, pairedAt: credential.pairedAt, lastSyncAt: new Date().toISOString() },
+    ]);
+    return json({ ok: true, received: batch.upserts.length + batch.deletedIds.length });
+  }
+  if (path !== '/api/watch/connection') return fail(404, 'Unknown endpoint.');
+  const auth = await authorised(request, env);
+  if (auth !== true) return fail(auth === 'not-set-up' ? 428 : 401, 'Connect Strength Ledger sync first.');
+  if (request.method === 'GET') return json({ connected: !!credential?.tokenHash, pairedAt: credential?.pairedAt ?? null });
+  if (request.method === 'POST') {
+    const code = secret(10).toUpperCase().match(/.{5}/g)!.join('-');
+    const expiresAt = Date.now() + 10 * 60 * 1000;
+    const next: WatchCredential = { tokenHash: credential?.tokenHash ?? null, pairedAt: credential?.pairedAt ?? null, pairHash: await sha256Hex(normaliseKey(code)), expiresAt };
+    await env.DB.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').bind(WATCH_AUTH, JSON.stringify(next)).run();
+    return json({ code, expiresAt: new Date(expiresAt).toISOString() });
+  }
+  if (request.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM meta WHERE key = ?').bind(WATCH_AUTH).run();
+    await writeWatchRecords(env, [{ id: WATCH_STATUS_ID, connected: false, pairedAt: credential?.pairedAt ?? null }]);
+    return json({ ok: true });
+  }
+  return fail(405, 'Unsupported method.');
+}
+
 export async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path === '/api/health') return json({ ok: true, serverTime: Date.now(), setUp: !!(await meta(env, 'sync_key_sha256')) });
   if (path === '/api/setup' && request.method === 'POST') return setup(request, env);
+  if (path.startsWith('/api/watch/')) return watchApi(request, env, path);
   const auth = await authorised(request, env);
   if (auth === 'not-set-up') return fail(428, 'Sync is not set up yet. Open the app on your Mac and enter the setup code.');
   if (!auth) return fail(401, 'Wrong or missing sync key.');
@@ -248,3 +337,4 @@ export default {
     await env.DB.prepare("DELETE FROM history WHERE replaced_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-90 days')").run();
   },
 };
+

@@ -636,6 +636,34 @@ test('the original weekly plan stays accountable and ignores legacy adjustment s
   } finally { await ctx.close(); }
 });
 
+test('Apple Health summaries appear in History without changing planned sets or manual cardio', async () => {
+  const [ctx, page] = await newDevice('phone');
+  try {
+    await page.evaluate(async () => {
+      const store = await import('/web/src/store.js');
+      const common = { startTime: '2026-11-02T15:00:00.000Z', endTime: '2026-11-02T15:25:00.000Z', localDate: '2026-11-02', timeZone: 'America/New_York', durationSec: 1500, sourceName: 'Test Watch', sourceBundleId: 'example.watch', distanceM: null, activeEnergyKcal: null, avgHeartRate: 135, maxHeartRate: 155 };
+      for (const [id, activity, category] of [['00000000-0000-4000-8000-000000000001', 'Stair climber', 'cardio'], ['00000000-0000-4000-8000-000000000002', 'Strength training', 'strength']]) {
+        await store.save('settings', { id: 'watch-workout:' + id, kind: 'watch-workout', workout: { ...common, id, activity, category } });
+      }
+    });
+    await page.goto(server.url + '/#history');
+    const summaries = page.getByRole('region', { name: 'Apple Health sessions' });
+    await summaries.waitFor();
+    assert.match(await summaries.textContent() ?? '', /Stair climber/);
+    assert.match(await summaries.textContent() ?? '', /Strength training/);
+    assert.match(await summaries.textContent() ?? '', /average 135 bpm/);
+    assert.equal(await page.getByText('Nothing logged on this day.', { exact: false }).count(), 0);
+    await shot(page, 'health-history');
+    await page.goto(server.url + '/#train'); await page.locator('.hero-card').waitFor();
+    assert.match(await page.locator('.week-line').textContent() ?? '', /0 of 83 sets0 of 6 workouts/);
+    assert.match(await page.locator('.t-cardio').textContent() ?? '', /No cardio logged this week/);
+    await page.goto(server.url + '/#more'); await page.getByRole('heading', { name: 'Apple Health', exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Create connection code', exact: true }).isDisabled(), true);
+    assert.ok(await noSideScroll(page));
+  } finally { await ctx.close(); }
+});
+
 test('no errors in the browser console', () => {
   assert.deepEqual(errors, []);
 });
+
