@@ -6,6 +6,8 @@ import { cardioBetween, getSession, remove, setsBetween, update,                
 import { addDays, longDate, monthTitle, parseIso, today, toIso } from '../dates.js';
 import { syncSoon } from '../sync-client.js';
 import { cardioSheet, formatCardio } from './cardio.js';
+import { healthWorkouts, healthDaySection } from './watch.js';
+
 
 let month = today().slice(0, 7);
 let selected = today();
@@ -18,8 +20,9 @@ export async function renderHistory(root             )                {
   const last = toIso(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12));
   const sets = (await setsBetween(first, last)).filter((s) => s.completed && s.kind !== 'warmup');
   const cardio = await cardioBetween(first, last);
-  const byDay = new Map                                                              ();
-  const dayOf = (d        ) => byDay.get(d) ?? (byDay.set(d, { sets: 0, cardio: 0, plates: new Set() }), byDay.get(d) );
+  const health = await healthWorkouts(first, last);
+  const byDay = new Map                                                                                         ();
+  const dayOf = (d        ) => byDay.get(d) ?? (byDay.set(d, { sets: 0, cardio: 0, health: 0, plates: new Set() }), byDay.get(d) );
   const templates = new Map                ();
   await Promise.all([...new Set(sets.map((s) => s.sessionId))].map(async (id) => templates.set(id, (await getSession(id))?.template ?? '')));
   for (const s of sets) {
@@ -28,6 +31,7 @@ export async function renderHistory(root             )                {
     d.plates.add(plateOf(templates.get(s.sessionId) ?? ''));
   }
   for (const c of cardio) dayOf(c.date).cardio++;
+  for (const workout of health) { const day = dayOf(workout.localDate); day.health++; day.plates.add(workout.category === 'cardio' ? 'cardio' : 'steel'); }
 
   const lead = (d.getDay() + 6) % 7;
   const cells                = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => h('span', { class: 'dow', 'aria-hidden': 'true', key: i }, x));
@@ -40,7 +44,7 @@ export async function renderHistory(root             )                {
         type: 'button',
         class: `day${isSel ? ' sel' : ''}${day === today() ? ' today' : ''}`,
         'aria-pressed': String(isSel),
-        'aria-label': `${longDate(day)}${info ? `: ${info.sets} sets${info.cardio ? `, ${info.cardio} cardio` : ''}` : ''}`,
+        'aria-label': `${longDate(day)}${info ? `: ${info.sets} sets${info.cardio ? `, ${info.cardio} cardio` : ''}${info.health ? `, ${info.health} Apple Health sessions` : ''}` : ''}`,
         onclick: () => {
           selected = day;
           void renderHistory(root);
@@ -66,7 +70,7 @@ export async function renderHistory(root             )                {
         h('h2', null, monthTitle(first)),
         h('button', { class: 'icon-btn flip', 'aria-label': 'Next month', disabled: month >= today().slice(0, 7), onclick: () => shift(1) }, icon('back'))),
       h('div', { class: 'calendar', role: 'group', 'aria-label': monthTitle(first) }, cells)),
-    await dayDetail(selected, sets.filter((s) => s.performedDate === selected), cardio.filter((c) => c.date === selected), () => void renderHistory(root)));
+    await dayDetail(selected, sets.filter((s) => s.performedDate === selected), cardio.filter((c) => c.date === selected), health.filter((w) => w.localDate === selected), () => void renderHistory(root)));
   let timer                               ;
   const drawSearch = async () => {
     const version = ++searchVersion;
@@ -92,9 +96,9 @@ export async function renderHistory(root             )                {
   await drawSearch();
 }
 
-async function dayDetail(day        , sets          , cardio             , refresh            )                       {
+async function dayDetail(day        , sets          , cardio             , health                , refresh            )                       {
   const box = h('section', { class: 'day-detail' }, h('h2', { class: 'section-title' }, longDate(day)));
-  if (!sets.length && !cardio.length) {
+  if (!sets.length && !cardio.length && !health.length) {
     box.append(h('p', { class: 'muted' }, day > today() ? 'This day hasn’t happened yet.' : 'Nothing logged on this day. Pick a day with a coloured dot to see its workout.'));
   }
   const bySession = new Map                  ();
@@ -115,6 +119,8 @@ async function dayDetail(day        , sets          , cardio             , refre
   if (cardio.length) {
     box.append(h('div', { class: 'card' }, h('h3', null, 'Cardio'), cardio.map((c) => h('button', { type: 'button', class: 'hist-row', 'aria-label': `Edit ${c.activity}, ${formatCardio(c)}`, onclick: () => void cardioSheet({ existing: c, onSaved: refresh }) }, h('span', null, c.activity), h('span', { class: 'mono' }, formatCardio(c))))));
   }
+  const healthSection = healthDaySection(health);
+  if (healthSection) box.append(healthSection);
   if (day <= today()) box.append(h('button', { type: 'button', class: 'btn ghost small', onclick: () => void cardioSheet({ date: day, onSaved: refresh }) }, icon('plus'), 'Log cardio on this day'));
   return box;
 }
@@ -146,3 +152,4 @@ function editSets(name        , sets          , refresh            )       {
   body.append(h('p', { class: 'note' }, 'Changes save as you make them and only affect these sets.'));
   sheet(name, body, { onClose: refresh });
 }
+

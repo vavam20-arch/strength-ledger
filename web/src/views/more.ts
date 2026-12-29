@@ -10,6 +10,7 @@ import { getAppearance, setAppearance, type Appearance } from '../theme.ts';
 import { shortDate } from '../dates.ts';
 import { backupCounts, parseBackup } from '../../../src/backup-format.ts';
 import { APP_VERSION } from '../version.ts';
+import { healthSection } from './watch.ts';
 
 /** Show the key in full right after setup, so the user can copy it to the other device. */
 let revealKey = false;
@@ -28,6 +29,7 @@ export async function renderMore(root: HTMLElement): Promise<void> {
     await programSection(() => void renderMore(root)),
     appearanceSection(await getAppearance(), root),
     syncSection(key, st, root),
+    await healthSection(key, () => void renderMore(root)),
     importSection(root),
     h('section', { class: 'card' },
       h('h2', null, 'Backups'),
@@ -205,3 +207,4 @@ function restoreControl(root: HTMLElement): HTMLElement {
   } });
   return h('label', { class: 'btn file' }, 'Restore from file', input);
 }
+

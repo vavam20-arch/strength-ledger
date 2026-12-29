@@ -10,3 +10,10 @@ node_modules/
 .wrangler/
 .dev.vars*
 .DS_Store
+# Local Apple builds and signing choices
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+ios/Local.xcconfig
+

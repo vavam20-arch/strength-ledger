@@ -32,6 +32,9 @@ try {
       await store.save('measurements', { id: `bw-${date}`, date, bodyWeight: 220 - week * .2, source: 'app' });
       await store.save('cardio', { id: `cardio-${date}`, date, activity: 'Bike', activityOriginal: 'Bike', durationMin: 25, intensity: week % 2 ? 'Easy' : null, source: 'app', distance: null, distanceUnit: null, incline: null, avgHeartRate: null });
     }
+    for (const [id, activity, category, minute] of [['00000000-0000-4000-8000-000000000001', 'Stair climber', 'cardio', '00'], ['00000000-0000-4000-8000-000000000002', 'Strength training', 'strength', '30']]) {
+      await store.save('settings', { id: 'watch-workout:' + id, kind: 'watch-workout', workout: { id, activity, category, startTime: `2026-11-19T15:${minute}:00.000Z`, endTime: `2026-11-19T15:${minute === '00' ? '25' : '55'}:00.000Z`, localDate: '2026-11-19', timeZone: 'America/New_York', durationSec: 1500, sourceName: 'Sample Watch', sourceBundleId: 'example.watch', distanceM: null, activeEnergyKcal: null, avgHeartRate: 135, maxHeartRate: 155 } });
+    }
     void schedule; void coach;
   });
   await p.goto(srv.url + '/#start/pull-a');
@@ -62,3 +65,4 @@ try {
   if (errors.length) throw new Error(errors.join('\n'));
   console.log('Captured phone and Mac, light and dark. No page errors.');
 } finally { await browser.close(); await srv.close(); }
+
