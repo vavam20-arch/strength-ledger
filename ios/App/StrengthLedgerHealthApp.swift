@@ -25,11 +25,16 @@ struct StrengthLedgerHealthApp: App {
     }
 }
 
+@MainActor
+final class HelperUIState: ObservableObject {
+    @Published var code = ""
+    @Published var showPrivacy = false
+    @Published var confirmDisconnect = false
+}
+
 struct HelperView: View {
     @ObservedObject var model: HealthSyncModel
-    @State private var code = ""
-    @State private var showPrivacy = false
-    @State private var confirmDisconnect = false
+    @StateObject private var ui = HelperUIState()
 
     var body: some View {
         NavigationStack {
@@ -62,11 +67,11 @@ struct HelperView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     } else {
                         Text("In Strength Ledger, open Settings → Apple Health and create a connection code. Paste it below.").font(.subheadline).foregroundStyle(.secondary)
-                        SecureField("Connection code", text: $code).textContentType(.oneTimeCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                        SecureField("Connection code", text: $ui.code).textContentType(.oneTimeCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
                             .accessibilityIdentifier("connection-code")
-                        Button { Task { await model.connect(code: code); if model.connected { code = "" } } } label: {
+                        Button { Task { await model.connect(code: ui.code); if model.connected { ui.code = "" } } } label: {
                             HStack { Text("Connect iPhone"); Spacer(); if model.busy { ProgressView() } }
-                        }.disabled(model.busy || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }.disabled(model.busy || ui.code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         Text(model.message).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -92,14 +97,14 @@ struct HelperView: View {
                 }
                 Section {
                     Link(destination: LedgerAPI.origin) { Label("Open Strength Ledger", systemImage: "arrow.up.right.square") }
-                    Button("Privacy and data") { showPrivacy = true }
-                    if model.connected { Button("Disconnect this iPhone", role: .destructive) { confirmDisconnect = true }.disabled(model.busy || model.demo) }
+                    Button("Privacy and data") { ui.showPrivacy = true }
+                    if model.connected { Button("Disconnect this iPhone", role: .destructive) { ui.confirmDisconnect = true }.disabled(model.busy || model.demo) }
                 }
                 if model.demo { Section { Text("Preview only. All workouts shown are synthetic; this mode never reads or uploads Health data.").font(.footnote) } }
             }
             .navigationTitle("Health helper").navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $showPrivacy) { PrivacyView() }
-            .confirmationDialog("Disconnect this iPhone?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+            .sheet(isPresented: $ui.showPrivacy) { PrivacyView() }
+            .confirmationDialog("Disconnect this iPhone?", isPresented: $ui.confirmDisconnect, titleVisibility: .visible) {
                 Button("Disconnect", role: .destructive) { model.disconnectLocally() }
             } message: { Text("This removes the local connection. Saved workout summaries stay in Strength Ledger. You can also revoke the server connection in Strength Ledger Settings.") }
         }
@@ -121,4 +126,6 @@ struct PrivacyView: View {
     }
 }
 
-#Preview { HelperView(model: HealthSyncModel(demo: true)) }
+struct HelperView_Previews: PreviewProvider {
+    static var previews: some View { HelperView(model: HealthSyncModel(demo: true)) }
+}

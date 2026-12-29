@@ -5,6 +5,8 @@
 	};
 	"objectVersion" = 56;
 	"objects" = {
+"3685E330EC5277A9DD5661C6" = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+"04200CFFD12D083534B07BB1" = { isa = PBXBuildFile; fileRef = "3685E330EC5277A9DD5661C6"; };
 		"EE3DFFB3930F3436691C954F" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -56,7 +58,7 @@
 		};
 		"3A2A88DEEFF3D1D23E496597" = {
 			"isa" = "PBXGroup";
-			"children" = ("EE3DFFB3930F3436691C954F", "FB17F7244D602F37C41D5BB8", "A3711F8F8A040D2701817E97", "A2CDD2B51B9CC7AF9D7B2D55", "480D95310F86092D6957FCA9");
+			"children" = ("3685E330EC5277A9DD5661C6", "EE3DFFB3930F3436691C954F", "FB17F7244D602F37C41D5BB8", "A3711F8F8A040D2701817E97", "A2CDD2B51B9CC7AF9D7B2D55", "480D95310F86092D6957FCA9");
 			"path" = "App";
 			"sourceTree" = "<group>";
 		};
@@ -114,7 +116,7 @@
 		"0189424A5A60FED329FA868E" = {
 			"isa" = "PBXResourcesBuildPhase";
 			"buildActionMask" = 2147483647;
-			"files" = ();
+			"files" = ("04200CFFD12D083534B07BB1");
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
 		"89E1FD6268CC0F221A2BE178" = {
@@ -136,6 +138,7 @@
 			"baseConfigurationReference" = "7DC1A841A82981F8C39575BB";
 			"buildSettings" = {
 				"CODE_SIGN_STYLE" = "Automatic";
+"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 				"CODE_SIGN_ENTITLEMENTS" = "App/StrengthLedgerHealth.entitlements";
 				"INFOPLIST_FILE" = "App/Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
@@ -164,6 +167,7 @@
 			"baseConfigurationReference" = "7DC1A841A82981F8C39575BB";
 			"buildSettings" = {
 				"CODE_SIGN_STYLE" = "Automatic";
+"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 				"CODE_SIGN_ENTITLEMENTS" = "App/StrengthLedgerHealth.entitlements";
 				"INFOPLIST_FILE" = "App/Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
