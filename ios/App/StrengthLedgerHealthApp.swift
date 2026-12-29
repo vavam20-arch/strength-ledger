@@ -50,7 +50,7 @@ struct HelperView: View {
                 }
                 Section("Connection") {
                     LabeledContent("This iPhone") {
-                        Label(model.connected ? "Connected" : "Not connected", systemImage: model.connected ? "checkmark.circle.fill" : "circle")
+                        Text(model.connected ? "Connected" : "Not connected")
                             .foregroundStyle(model.connected ? Color.green : Color.secondary)
                     }
                     if model.connected {
