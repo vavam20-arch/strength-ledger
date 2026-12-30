@@ -14,7 +14,7 @@ export async function trainingOverview(first        , last        , planned     
   const activities = cardioActivities(weeklyManual, weeklyWatch, links), cardioMin = cardioActivityMinutes(activities);
   const pendingActivities = cardioActivities(manual, watches, links).filter((a) => a.pending), pending = pendingActivities.length;
   const stat = (label        , value        , note        ) => h('div', { class: 'overview-metric' }, h('span', { class: 'note' }, label), h('strong', null, value), h('span', { class: 'note' }, note));
-  const metrics = h('section', { class: 'overview-metrics', 'aria-label': 'Weekly training overview' }, stat('Program', `${done} / ${planned}`, 'Planned sets'), stat('Cardio', `${Math.round(cardioMin)} min`, pending ? `${pending} recordings to review` : 'Linked activities counted once'), stat('Lifting time', `${Math.round(liftingMinutes(weeklyWatch))} min`, 'Watch recordings, including rest'));
+  const metrics = h('section', { class: 'overview-metrics', 'aria-label': 'Weekly training overview' }, stat('Program', `${done} / ${planned}`, 'Planned sets'), stat('Cardio', `${Math.round(cardioMin)} min`, activities.some((a) => a.pending) ? `${activities.filter((a) => a.pending).length} recordings to review` : 'Linked activities counted once'), stat('Lifting time', `${Math.round(liftingMinutes(weeklyWatch))} min`, 'Watch recordings, including rest'));
   const dates = [...new Set([...sets.map((s) => s.performedDate), ...manual.map((c) => c.date), ...watches.map((w) => w.localDate)])].filter((d) => d <= today()).sort();
   const date = dates.at(-1);
   const latest = h('section', { class: 'latest-visit' }, h('h2', null, 'Latest gym visit'));

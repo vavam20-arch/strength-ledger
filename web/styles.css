@@ -879,7 +879,7 @@ button.link { border: 0; background: transparent; padding: var(--space-2) 0; min
 .tabbar a { position: relative; min-width: 0; }
 .tab-badge { position: absolute; top: 0; right: var(--space-2); min-width: 1.1rem; padding-inline: var(--space-1); border-radius: var(--radius-tag); background: var(--color-focus); color: var(--color-surface); font-size: var(--text-xs); }
 .focused-train { display: flex; flex-direction: column; gap: var(--space-5); }
-.focused-train > .col { display: flex; flex-direction: column; gap: var(--space-4); }
+.cols.train.focused-train > .col { display: flex; flex-direction: column; gap: var(--space-4); }
 .focused-train .training-primary > * { order: initial; }
 .focused-train .week-block { padding-block: var(--space-3); }
 .focused-train .section-title { margin-top: 0; }
