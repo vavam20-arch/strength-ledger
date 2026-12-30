@@ -345,7 +345,7 @@ test('cardio: log a stair climber session from Train, see it in History, then fi
   assert.ok(await noSideScroll(phone), 'cardio sheet fits the screen');
   await shot(phone, '09-cardio-sheet');
   await sheet.getByRole('button', { name: 'Log cardio' }).click();
-  await phone.getByText('1 session, 20 min this week').waitFor();
+  await phone.getByText('1 activity, 20 min this week').waitFor();
   const saved = (await allIn<{ activity: string; durationMin: number; distance: number; distanceUnit: string; date: string; source: string }>(phone, 'cardio')).filter((c) => c.source === 'app');
   assert.deepEqual(saved.map((c) => [c.activity, c.durationMin, c.distance, c.distanceUnit, c.date]), [['Stair climber', 20, 1250, 'steps', '2026-11-09']]);
 
@@ -656,10 +656,46 @@ test('Apple Health summaries appear in History without changing planned sets or 
     await shot(page, 'health-history');
     await page.goto(server.url + '/#train'); await page.locator('.hero-card').waitFor();
     assert.match(await page.locator('.week-line').textContent() ?? '', /0 of 83 sets0 of 6 workouts/);
-    assert.match(await page.locator('.t-cardio').textContent() ?? '', /No cardio logged this week/);
+    assert.match(await page.locator('.t-cardio').textContent() ?? '', /25 min this week/);
+    assert.equal(await countIn(page, 'cardio'), 0, 'Watch context does not create manual cardio entries');
     await page.goto(server.url + '/#more'); await page.getByRole('heading', { name: 'Apple Health', exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Create connection code', exact: true }).isDisabled(), true);
     assert.ok(await noSideScroll(page));
+  } finally { await ctx.close(); }
+});
+
+test('daily recap reconciles Watch cardio and shows sleep without duplicate hours or program changes', async () => {
+  const [ctx, page] = await newDevice('phone');
+  try {
+    await page.evaluate(async () => {
+      const store = await import('/web/src/store.js');
+      const id = '00000000-0000-4000-8000-000000000031';
+      await store.save('cardio', { id: 'recap-cardio', date: '2026-11-02', activity: 'Stair climber', durationMin: 20, intensity: null, source: 'app', distance: null, distanceUnit: null, incline: null, avgHeartRate: null });
+      await store.save('settings', { id: 'watch-workout:' + id, kind: 'watch-workout', workout: { id, activity: 'Stair climber', category: 'cardio', startTime: '2026-11-02T15:00:00Z', endTime: '2026-11-02T15:25:00Z', localDate: '2026-11-02', timeZone: 'America/New_York', durationSec: 1500, sourceName: 'Test Watch', sourceBundleId: 'test.watch', distanceM: null, activeEnergyKcal: null, avgHeartRate: 130, maxHeartRate: 150 } });
+      for (const [n, stage, source, isWatch] of [[1, 'core', 'test.watch', true], [2, 'inBed', 'test.phone', false], [3, 'asleep', 'test.other', false]]) {
+        const id = `00000000-0000-4000-8000-${String(n + 50).padStart(12, '0')}`;
+        await store.save('settings', { id: 'watch-sleep:' + id, kind: 'watch-sleep', sleep: { id, stage, startTime: '2026-11-02T04:00:00Z', endTime: '2026-11-02T11:00:00Z', timeZone: 'America/New_York', sourceName: 'Test source', sourceBundleId: source, isWatch } });
+      }
+    });
+    await page.goto(server.url + '/#train'); await page.reload(); await page.getByRole('region', { name: 'Weekly training overview' }).waitFor();
+    assert.match(await page.getByRole('region', { name: 'Weekly training overview' }).textContent() ?? '', /20 min/);
+    assert.match(await page.getByRole('region', { name: 'Sleep and recovery' }).textContent() ?? '', /7 h 0 min/);
+    await page.getByRole('button', { name: 'Quick check-in', exact: true }).click();
+    const check = page.getByRole('dialog'); await check.getByRole('combobox', { name: 'Energy, 1–5' }).selectOption('3'); await check.getByRole('combobox', { name: 'Muscle soreness, 1–5' }).selectOption('2'); await check.getByRole('button', { name: 'Save check-in' }).click();
+    await page.goto(server.url + '/#recap/2026-11-02'); await page.getByRole('heading', { name: 'Cardio', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Review matching entry', exact: true }).click();
+    const dialog = page.getByRole('dialog'); await dialog.getByRole('combobox', { name: 'Matching logged entry' }).selectOption('recap-cardio'); await dialog.getByRole('button', { name: 'Save connection' }).click();
+    await page.getByText('Linked log and Watch recording, counted once.', { exact: true }).waitFor();
+    assert.equal(await countIn(page, 'cardio'), 1);
+    assert.equal(await page.locator('.recap-activity').filter({ hasText: 'Stair climber' }).count(), 1);
+    await page.getByRole('button', { name: 'Add session effort', exact: true }).click();
+    await page.getByRole('dialog').getByRole('combobox', { name: 'Session effort, 1–10' }).selectOption('7'); await page.getByRole('dialog').getByRole('button', { name: 'Save check-in' }).click();
+    await page.getByText('Your session effort: 7/10. Self-reported.', { exact: true }).waitFor();
+    await shot(page, 'sleep-daily-recap'); assert.ok(await noSideScroll(page));
+    await page.goto(server.url + '/#train'); await page.locator('.week-line').waitFor();
+    assert.match(await page.locator('.week-line').textContent() ?? '', /0 of 83 sets0 of 6 workouts/);
+    assert.match(await page.getByRole('region', { name: 'Weekly training overview' }).textContent() ?? '', /25 min/);
+    assert.match(await page.getByRole('region', { name: 'Sleep and recovery' }).textContent() ?? '', /Energy 3\/5, soreness 2\/5/);
   } finally { await ctx.close(); }
 });
 

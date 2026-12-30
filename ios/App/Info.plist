@@ -9,7 +9,7 @@
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSRequiresIPhoneOS</key><true/>
-<key>NSHealthShareUsageDescription</key><string>Read your saved workouts and heart-rate summaries so you can sync them to your Strength Ledger training log.</string>
+<key>NSHealthShareUsageDescription</key><string>Read your saved workouts, heart-rate summaries and sleep records so you can view training and sleep together in Strength Ledger.</string>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 <key>UILaunchScreen</key><dict/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>

@@ -158,7 +158,7 @@ export async function cardioProgress(): Promise<HTMLElement> {
   const table = h('table', { class: 'ex-table' }, h('thead', null, h('tr', null, ...['Week of', 'Easy / moderate', 'Hard', 'Unspecified'].map((x) => h('th', { scope: 'col' }, x)))),
     h('tbody', null, weeks.map((w) => h('tr', null, h('th', { scope: 'row' }, w.start.slice(5)), h('td', null, `${w.easy} min`), h('td', null, `${w.hard} min`), h('td', null, `${w.unknown} min`)))));
   return h('section', { class: 'cardio-progress' }, h('div', { class: 'row between' }, h('h2', null, 'Cardio minutes'), h('button', { class: 'btn', onclick: () => void cardioSheet({ onSaved: () => { location.hash = '#train'; } }) }, 'Log cardio')),
-    h('p', { class: 'note' }, 'Eight calendar weeks, including this partial week. Effort is self-reported; unspecified sessions are shown separately.'),
+    h('p', { class: 'note' }, 'Manual cardio entries across eight calendar weeks, including this partial week. Effort is self-reported. The training home and daily recap also include synced Watch activity after matching.'),
     h('div', { class: 'cardio-chart', html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly cardio minutes, details in the table below">${bars}<text x="12" y="155" class="tr-label">${first.slice(5)}</text><text x="320" y="155" text-anchor="end" class="tr-label">This week</text></svg>` }),
     h('p', { class: 'note' }, 'Blue: easy or moderate. Amber: hard. Grey: effort unspecified.'), table);
 }

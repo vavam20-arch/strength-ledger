@@ -23,8 +23,8 @@ export async function healthSection(key: string | null, refresh: () => void): Pr
     h('h2', { id: 'health-heading' }, 'Apple Health'),
     h('p', null, status?.connected ? 'iPhone helper connected.' : 'Connect the Ledger Health helper on your iPhone to sync saved workout summaries.'),
     h('p', { class: 'note' }, status?.lastSyncAt ? `Last helper check: ${new Date(status.lastSyncAt).toLocaleString()}.` : 'No successful helper check yet.'),
-    h('p', { class: 'note' }, 'The helper needs to be installed first. Initial sync covers 30 days. iOS can delay background updates; opening the helper checks again.'),
-    h('p', { class: 'note' }, 'Sessions appear in History with their source and available heart rate. They do not complete planned sets or add to manual cardio totals.'),
+    h('p', { class: 'note' }, status?.connected ? 'Initial sync covers 30 days. Update the helper and review Health access to add sleep. iOS can delay background updates.' : 'Install Ledger Health first, then allow the Health data you choose. Initial sync covers 30 days.'),
+    h('p', { class: 'note' }, 'Daily recaps bring logged sets, Watch sessions and available sleep together. Review possible manual/Watch matches to avoid counting cardio twice. Planned sets stay unchanged.'),
     h('button', { type: 'button', class: 'btn', disabled: !key || !navigator.onLine, onclick: (event: Event) => void action(event.currentTarget as HTMLButtonElement, async () => {
       const data = await request('POST');
       const modal = sheet('Connect your iPhone', h('div', { class: 'stack' },
