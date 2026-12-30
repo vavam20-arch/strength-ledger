@@ -33,3 +33,9 @@ Disconnect locally to remove the device's token. Disconnect in web Settings to r
 ## Verification
 
 `swift test` in this directory runs dependency-free contract/retry tests on a Mac. The iOS project builds with Xcode and an iOS 17+ SDK target. CI runs core tests and an unsigned simulator build; existing web/Worker tests cover pairing, credential scope, validation, duplicates, deletions, dates and display. Before claiming automatic sync works for the owner, test permissions, a real saved Watch session, foreground catch-up, and background delivery on their iPhone.
+
+## Sleep update
+
+Existing connections and workout anchors stay compatible. Tap **Allow or review Health access** in the updated helper and choose read access for Sleep. Sleep records have a separate anchored-query checkpoint, observer and hourly background delivery. The existing upload-only credential also accepts validated `/api/watch/sleep` batches. Initial history follows the original 30-day start; category intervals carry their Health UUID, time zone, source, Watch device flag and stage. Raw sensor signals and raw heart-rate readings remain excluded. The privacy screen and Health purpose string disclose sleep access and storage.
+
+Sleep deletions sync as tombstones; denied or empty reads never delete history or prove permission. The website selects one source per local noon-to-noon sleep window, prefers staged Watch records and excludes in-bed/wake time. It reconciles overlaps before calculating sleep duration. Stages are estimates; sleep and optional energy/soreness/effort check-ins never alter planned-set completion. This is context, not a recovery diagnosis.

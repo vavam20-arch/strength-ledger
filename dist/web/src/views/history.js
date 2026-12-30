@@ -97,7 +97,7 @@ export async function renderHistory(root             )                {
 }
 
 async function dayDetail(day        , sets          , cardio             , health                , refresh            )                       {
-  const box = h('section', { class: 'day-detail' }, h('h2', { class: 'section-title' }, longDate(day)));
+  const box = h('section', { class: 'day-detail' }, h('h2', { class: 'section-title' }, longDate(day)), h('a', { class: 'btn ghost small', href: `#recap/${day}` }, 'Open daily recap'));
   if (!sets.length && !cardio.length && !health.length) {
     box.append(h('p', { class: 'muted' }, day > today() ? 'This day hasn’t happened yet.' : 'Nothing logged on this day. Pick a day with a coloured dot to see its workout.'));
   }

@@ -56,4 +56,25 @@ final class SyncContractTests: XCTestCase {
             XCTFail("Expected failure")
         } catch { XCTAssertEqual(uploads, 2); XCTAssertFalse(committed) }
     }
+
+    func testSleepPartialPageRetainsCheckpointAndUsesBoundedBatches() async {
+        let row = WatchSleepInterval(id: sample.id, startTime: sample.startTime, endTime: sample.endTime, timeZone: "America/New_York", sourceName: "Test Watch", sourceBundleId: "test.watch", isWatch: true, stage: "core")
+        var uploads = 0, committed = false
+        do {
+            try await SleepDelivery.deliverPage(upserts: Array(repeating: row, count: 26), deletedIds: [row.id], upload: { batch in
+                XCTAssertLessThanOrEqual(batch.count, 25); uploads += 1
+                if uploads == 3 { throw URLError(.timedOut) }
+                return UploadAcknowledgement(ok: true, received: batch.count)
+            }, commit: { committed = true })
+            XCTFail("Expected retryable failure")
+        } catch { XCTAssertEqual(uploads, 3); XCTAssertFalse(committed) }
+    }
+    func testSleepWireFormatIncludesOnlyCategoryIntervals() throws {
+        let row = WatchSleepInterval(id: sample.id, startTime: sample.startTime, endTime: sample.endTime, timeZone: "America/New_York", sourceName: "Test Watch", sourceBundleId: "test.watch", isWatch: true, stage: "rem")
+        let data = try JSONEncoder().encode(SleepBatch(upserts: [row], deletedIds: []))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["version"] as? Int, 1)
+        let sleep = try XCTUnwrap((body["upserts"] as? [[String: Any]])?.first)
+        XCTAssertEqual(sleep["stage"] as? String, "rem"); XCTAssertNil(sleep["heartRate"])
+    }
 }

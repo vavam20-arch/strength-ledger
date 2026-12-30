@@ -10,11 +10,14 @@ final class HealthSyncModel: ObservableObject {
     @Published private(set) var lastSyncAt: Date?
     @Published private(set) var recent: [WatchWorkout] = []
     @Published private(set) var backgroundEnabled = false
+    @Published private(set) var sleepRequested = false
+    @Published private(set) var sleepMessage = "Sleep is not connected yet. Allow Health access to include sleep."
     let demo: Bool
     private let health = HKHealthStore()
     private let api = LedgerAPI()
     private var state: ConnectionState?
     private var observers: [HKObserverQuery] = []
+    private var observedTypes: Set<String> = []
     private var running: Task<Void, Never>?
     private var again = false
 
@@ -26,7 +29,7 @@ final class HealthSyncModel: ObservableObject {
             return
         }
         do {
-            state = try ConnectionStore.load(); connected = state != nil; lastSyncAt = state?.lastSyncAt
+            state = try ConnectionStore.load(); connected = state != nil; lastSyncAt = state?.lastSyncAt; sleepRequested = state?.sleepRequested == true
             if connected { message = "Connected. Opening the helper checks for saved workouts."; startObservers() }
         } catch { message = ConnectionError.keychain.localizedDescription }
     }
@@ -49,9 +52,9 @@ final class HealthSyncModel: ObservableObject {
         guard HKHealthStore.isHealthDataAvailable() else { message = ConnectionError.unavailable.localizedDescription; return }
         busy = true
         do {
-            let types: Set<HKObjectType> = [HKObjectType.workoutType(), HKQuantityType(.heartRate)]
+            let types: Set<HKObjectType> = [HKObjectType.workoutType(), HKQuantityType(.heartRate), HKCategoryType(.sleepAnalysis)]
             try await health.requestAuthorization(toShare: [], read: types)
-            if var next = state { next.anchor = nil; try ConnectionStore.save(next); state = next }
+            if var next = state { next.anchor = nil; next.sleepAnchor = nil; next.sleepRequested = true; try ConnectionStore.save(next); state = next; sleepRequested = true }
             // HealthKit deliberately does not reveal whether read permission was denied.
             // An empty query is reported as no readable workouts, never as confirmed permission.
             startObservers()
@@ -62,8 +65,11 @@ final class HealthSyncModel: ObservableObject {
     }
 
     func startObservers() {
-        guard connected, !demo, observers.isEmpty, HKHealthStore.isHealthDataAvailable() else { return }
-        for type: HKSampleType in [HKObjectType.workoutType(), HKQuantityType(.heartRate)] {
+        guard connected, !demo, HKHealthStore.isHealthDataAvailable() else { return }
+        var types: [HKSampleType] = [HKObjectType.workoutType(), HKQuantityType(.heartRate)]
+        if state?.sleepRequested == true { types.append(HKCategoryType(.sleepAnalysis)) }
+        for type in types where !observedTypes.contains(type.identifier) {
+            observedTypes.insert(type.identifier)
             let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, completion, error in
                 Task { @MainActor in
                     guard let self else { completion(); return }
@@ -80,6 +86,7 @@ final class HealthSyncModel: ObservableObject {
         do {
             try await health.enableBackgroundDelivery(for: HKObjectType.workoutType(), frequency: .immediate)
             try await health.enableBackgroundDelivery(for: HKQuantityType(.heartRate), frequency: .hourly)
+            if state?.sleepRequested == true { try await health.enableBackgroundDelivery(for: HKCategoryType(.sleepAnalysis), frequency: .hourly) }
             backgroundEnabled = true
         } catch {
             backgroundEnabled = false
@@ -106,6 +113,7 @@ final class HealthSyncModel: ObservableObject {
                     // Late heart-rate samples may arrive after the workout itself was saved.
                     // Refresh a short recent window as well as following the workout anchor.
                     try await self.refreshRecent()
+                    if self.state?.sleepRequested == true { try await self.drainSleep() }
                 } while self.again
                 if var next = self.state {
                     next.lastSyncAt = Date(); try ConnectionStore.save(next); self.state = next; self.lastSyncAt = next.lastSyncAt
@@ -194,6 +202,51 @@ final class HealthSyncModel: ObservableObject {
         return result
     }
 
+    private struct SleepPage { let samples: [HKCategorySample]; let deleted: [HKDeletedObject]; let anchor: HKQueryAnchor? }
+    private func drainSleep() async throws {
+        guard let saved = state else { return }
+        var anchor = try saved.sleepAnchor.flatMap { try NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: $0) }
+        var received = 0
+        while true {
+            let page: SleepPage = try await withCheckedThrowingContinuation { continuation in
+                let query = HKAnchoredObjectQuery(type: HKCategoryType(.sleepAnalysis), predicate: HKQuery.predicateForSamples(withStart: saved.historyStart, end: nil, options: .strictStartDate), anchor: anchor, limit: 25) { _, samples, deleted, next, error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: SleepPage(samples: samples as? [HKCategorySample] ?? [], deleted: deleted ?? [], anchor: next)) }
+                }
+                health.execute(query)
+            }
+            let rows = page.samples.compactMap(Self.sleepInterval)
+            let checkpoint = try page.anchor.map { try NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
+            try await SleepDelivery.deliverPage(upserts: rows, deletedIds: page.deleted.map { $0.uuid.uuidString }, upload: { try await self.api.uploadSleep($0, token: saved.token) }, commit: {
+                guard var next = self.state else { throw ConnectionError.reconnect }
+                next.sleepAnchor = checkpoint; try ConnectionStore.save(next); self.state = next
+            })
+            received += rows.count; anchor = page.anchor
+            if page.samples.count + page.deleted.count < 25 { break }
+            guard anchor != nil else { throw ConnectionError.acknowledgement }
+        }
+        // A successful empty query never proves that sleep read access was granted.
+        let ack = try await api.uploadSleep(SleepBatch(upserts: [], deletedIds: []), token: saved.token)
+        guard ack.ok && ack.received == 0 else { throw ConnectionError.acknowledgement }
+        sleepMessage = received > 0 ? "Sleep changes synced. Open Strength Ledger for nightly totals and sources." : "Sleep check completed. If nights are missing, review sleep permission in Health. Earlier synced nights stay saved."
+    }
+    private static func sleepInterval(_ sample: HKCategorySample) -> WatchSleepInterval? {
+        let stage: String
+        switch sample.value {
+        case HKCategoryValueSleepAnalysis.inBed.rawValue: stage = "inBed"
+        case HKCategoryValueSleepAnalysis.awake.rawValue: stage = "awake"
+        case HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue: stage = "asleep"
+        case HKCategoryValueSleepAnalysis.asleepCore.rawValue: stage = "core"
+        case HKCategoryValueSleepAnalysis.asleepDeep.rawValue: stage = "deep"
+        case HKCategoryValueSleepAnalysis.asleepREM.rawValue: stage = "rem"
+        default: return nil
+        }
+        guard sample.endDate > sample.startDate, sample.endDate.timeIntervalSince(sample.startDate) <= 36 * 3600 else { return nil }
+        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let zone = (sample.metadata?[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:)) ?? .current
+        return WatchSleepInterval(id: sample.uuid.uuidString, startTime: iso.string(from: sample.startDate), endTime: iso.string(from: sample.endDate), timeZone: zone.identifier, sourceName: String(sample.sourceRevision.source.name.prefix(120)), sourceBundleId: String(sample.sourceRevision.source.bundleIdentifier.prefix(150)), isWatch: sample.device?.model?.localizedCaseInsensitiveContains("watch") == true, stage: stage)
+    }
+
     private static func activity(_ workout: HKWorkout) -> (name: String, category: String) {
         switch workout.workoutActivityType {
         case .walking: return (workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool == true ? "Indoor walk" : "Walk", "cardio")
@@ -211,9 +264,9 @@ final class HealthSyncModel: ObservableObject {
     func disconnectLocally() {
         guard !busy, !demo else { return }
         do {
-            for query in observers { health.stop(query) }; observers = []
+            for query in observers { health.stop(query) }; observers = []; observedTypes = []
             health.disableAllBackgroundDelivery { _, _ in }
-            try ConnectionStore.clear(); state = nil; connected = false; recent = []; lastSyncAt = nil; backgroundEnabled = false
+            try ConnectionStore.clear(); state = nil; connected = false; sleepRequested = false; recent = []; lastSyncAt = nil; backgroundEnabled = false
             message = "This iPhone is disconnected. Saved Strength Ledger history is kept. Revoke the connection in Strength Ledger Settings to invalidate its server credential."
         } catch { show(error) }
     }

@@ -801,3 +801,71 @@ html [hidden] { display: none; }
 .health-session { padding-block: var(--space-3); border-top: 1px solid var(--color-rule); overflow-wrap: anywhere; }
 .health-session p { margin-block: var(--space-2); }
 .health-session time { color: var(--color-text-subtle); font-size: var(--text-sm); }
+
+/* Connected training overview and daily recap. */
+:root { --color-sleep: #6653b8; }
+:root[data-theme='dark'] { --color-sleep: #b8a9ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --color-sleep: #b8a9ff; } }
+.overview-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--color-rule); padding-block: var(--space-5); gap: var(--space-3); }
+.overview-metric { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.overview-metric + .overview-metric { border-left: 1px solid var(--color-rule); padding-left: var(--space-3); }
+.overview-metric > strong { font-size: clamp(1.25rem, 3.5vw, 1.875rem); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.overview-metric .note { font-size: var(--text-sm); }
+.latest-visit, .recovery-block, .training-time, .recap-section { border-top: 2px solid var(--color-rule-strong); padding-top: var(--space-5); display: grid; gap: var(--space-4); }
+.latest-visit > h2, .recovery-block h2, .training-time h2 { margin: 0; }
+.latest-visit .compact { padding-block: var(--space-4); border-top: none; }
+.recording-review { border-top: 1px solid var(--color-rule); padding-top: var(--space-4); display: grid; gap: var(--space-2); }
+.recording-review h3 { font-size: var(--text-md); color: var(--color-warn); }
+.recovery-number { display: block; font-size: clamp(1.875rem, 4vw, 2.75rem); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.04em; line-height: 1.2; }
+.recovery-block .section-title { margin: 0; }
+.recovery-checkin { border: 1px solid var(--color-rule); border-radius: var(--radius-control); background: var(--color-surface); padding: var(--space-4); display: grid; gap: var(--space-3); }
+.recovery-checkin h3 { margin: 0; font-size: var(--text-md); }
+.sleep-empty { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
+.sleep-empty h3 { font-size: var(--text-lg); margin: 0; }
+.sleep-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); height: 8rem; border-bottom: 1px solid var(--color-rule); }
+.sleep-day { min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: end; flex-direction: column; gap: var(--space-2); padding: 0; background: transparent; border: 0; color: var(--color-text); }
+.sleep-bar { width: min(100%, 1.75rem); height: var(--sleep-height); max-height: 6rem; background: var(--color-sleep); border-radius: var(--radius-tag) var(--radius-tag) 0 0; }
+.sleep-bar.missing { background: var(--color-rule); min-height: 2px; }
+.sleep-details { justify-self: start; min-height: 44px; }
+.training-bars { height: 10rem; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-3); border-bottom: 1px solid var(--color-rule); }
+.training-day { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: var(--space-2); text-decoration: none; min-width: 0; }
+.training-bar-stack { height: 7rem; width: min(100%, 2rem); display: flex; flex-direction: column; justify-content: end; overflow: hidden; border-radius: var(--radius-tag) var(--radius-tag) 0 0; }
+.training-bar-stack i { display: block; flex-shrink: 0; }
+.cardio-time-bar { background: var(--plate-cardio); }
+.lifting-time-bar { background: var(--plate-pull); }
+.training-legend { display: flex; gap: var(--space-5); }
+.training-legend span::before { content: ''; display: inline-block; width: .6rem; height: .6rem; margin-right: var(--space-2); border-radius: 2px; }
+.cardio-key::before { background: var(--plate-cardio); }
+.lifting-key::before { background: var(--plate-pull); }
+.recap-navigation { position: sticky; top: var(--header-h, 0); z-index: var(--z-sticky); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); background: var(--color-ground); border-bottom: 1px solid var(--color-rule); padding-block: var(--space-2); margin-bottom: var(--space-5); }
+.recap-navigation > .link { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 48px; }
+.recap-layout, .recap-primary, .recap-aside { display: grid; gap: var(--space-8); min-width: 0; }
+.recap-layout { align-items: start; }
+.recap-section { gap: var(--space-5); }
+.recap-activity { display: grid; gap: var(--space-3); padding-block: var(--space-2) var(--space-5); border-bottom: 1px solid var(--color-rule); min-width: 0; }
+.recap-duration { font-size: var(--text-xl); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recap-lift-row { display: grid; gap: var(--space-1); padding-block: var(--space-3); border-bottom: 1px solid var(--color-rule); }
+.recap-lift-row .mono { color: var(--color-text-muted); white-space: normal; overflow-wrap: anywhere; }
+.watch-readout { display: grid; gap: var(--space-3); }
+.heart-metrics { display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.heart-metrics > div { display: grid; gap: var(--space-1); }
+.heart-metrics strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.cols.train.connected-home { display: flex; flex-direction: column; gap: var(--space-6); }
+.cols.train.connected-home > .col { display: contents; }
+.connected-home .t-next { order: 0; }
+.connected-home .overview-metrics { order: 1; }
+.connected-home .latest-visit { order: 2; }
+.connected-home .recovery-block { order: 3; }
+.connected-home .t-week { order: 4; }
+.connected-home .t-muscles { order: 5; }
+.connected-home .t-list { order: 6; }
+.connected-home .t-optional, .connected-home .t-legacy { order: 7; }
+.connected-home .training-time { order: 8; }
+.connected-home .t-cardio, .connected-home .t-weigh, .connected-home .t-note { order: 9; }
+@media (min-width: 64rem) {
+  .cols.train.connected-home { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(18rem, 1fr); gap: var(--space-10); align-items: start; }
+  .cols.train.connected-home > .col { display: flex; flex-direction: column; gap: var(--space-6); }
+  .recap-layout { grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 1fr); gap: var(--space-10); }
+  .recap-lift-row { grid-template-columns: 1fr 1fr; align-items: start; gap: var(--space-4); }
+  .recap-lift-row .mono { text-align: right; }
+}

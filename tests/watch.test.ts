@@ -111,3 +111,19 @@ test('workout dates remain in the recorded time zone, across midnight and daylig
   const summer = { ...workout, startTime: '2026-07-02T03:00:00.000Z', endTime: '2026-07-02T03:25:00.000Z', localDate: '2026-07-01' };
   assert.equal(parseWatchBatch(batch([summer])).upserts[0]!.localDate, '2026-07-01');
 });
+
+
+test('sleep uploads share scoped auth, preserve deletion and never revive an old interval', async () => {
+  const { call, pair, records } = await server();
+  const sleep = { id: workout.id, stage: 'core', startTime: '2026-11-02T04:00:00Z', endTime: '2026-11-02T11:00:00Z', timeZone: 'America/New_York', sourceName: 'Test Watch', sourceBundleId: 'example.watch', isWatch: true };
+  const data = { version: 1, upserts: [sleep], deletedIds: [] };
+  assert.equal((await call('/api/watch/sleep', 'POST', data)).status, 401);
+  const { token } = await pair();
+  assert.equal((await call('/api/watch/sleep', 'POST', data, token)).status, 200);
+  assert.equal((await call('/api/watch/sleep', 'POST', data, token)).status, 200);
+  let rows = (await records()).filter((r) => r.r.id === 'watch-sleep:' + sleep.id); assert.equal(rows.length, 1);
+  assert.equal((await call('/api/watch/sleep', 'POST', { version: 1, upserts: [], deletedIds: [sleep.id] }, token)).status, 200);
+  await call('/api/watch/sleep', 'POST', data, token);
+  rows = (await records()).filter((r) => r.r.id === 'watch-sleep:' + sleep.id); assert.equal(rows[0]!.r.deleted, true);
+  assert.equal((await call('/api/sync', 'POST', {}, token)).status, 401);
+});

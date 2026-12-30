@@ -75,6 +75,10 @@ struct HelperView: View {
                         Text(model.message).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+                Section("Sleep sync") {
+                    Text(model.sleepRequested ? model.sleepMessage : "Sleep is not connected yet. Use Allow or review Health access above, then choose read access for Sleep.").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Sleep uses its own safe-retry checkpoint. In-bed time is not counted as time asleep. Nightly totals and source details appear in Strength Ledger.").font(.footnote).foregroundStyle(.secondary)
+                }
                 Section {
                     ForEach(model.recent) { workout in
                         VStack(alignment: .leading, spacing: 8) {
@@ -116,10 +120,10 @@ struct PrivacyView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("What is read") { Text("Only workout records and heart-rate information you allow in Apple Health. We request read access, with no permission to write to Health. Initial sync covers the previous 30 days, followed by new sessions and deletions.") }
-                Section("What is sent") { Text("Workout type, start/end time, local date and time zone, duration, source, and available distance, energy and average/peak heart rate. Routes, raw heart-rate samples and medical records are not uploaded.") }
+                Section("What is read") { Text("Only workout records, heart-rate information and sleep records you allow in Apple Health. We request read access, with no permission to write to Health. Initial sync covers the previous 30 days, followed by new sessions and deletions.") }
+                Section("What is sent") { Text("Workout type, start/end time, local date and time zone, duration, source, and available distance, energy and average/peak heart rate. Sleep sync also sends sleep-category intervals (asleep, sleep stages, awake or in bed), their times and sources, so duplicate sources can be reconciled. Raw sensor signals, routes, raw heart-rate samples and medical records are not uploaded.") }
                 Section("Where it goes") { Text("Summaries are sent over HTTPS to strength-ledger.vavam20.workers.dev, your Strength Ledger server hosted on Cloudflare. They sync to devices holding your existing app sync key and are included in that app’s backups. This is not end-to-end encrypted storage. There is no advertising or analytics SDK in this helper.") }
-                Section("Your controls") { Text("You can change Health permissions in iPhone Settings or the Health app. Disconnecting stops this helper; revoking in Strength Ledger Settings invalidates its server connection. Deleting a workout in Health removes its active synced summary on a later successful sync; existing backups and server change history may retain earlier copies for up to 90 days. Disconnecting alone keeps imported history.") }
+                Section("Your controls") { Text("You can change Health permissions in iPhone Settings or the Health app. Disconnecting stops this helper; revoking in Strength Ledger Settings invalidates its server connection. Deleting a workout or sleep record in Health removes its active synced record on a later successful sync; existing backups and server change history may retain earlier copies for up to 90 days. Disconnecting alone keeps imported history.") }
                 Section("Timing and accuracy") { Text("This imports saved workouts, not a live heart-rate feed. iOS can delay background updates or block Health reads while locked. Missing data stays unavailable. Heart-rate summaries and Watch energy estimates do not determine your lifting targets.") }
             }.navigationTitle("Privacy and data").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

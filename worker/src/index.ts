@@ -10,6 +10,7 @@ import { makeClock, observe, tick } from '../../src/sync/hlc.ts';
 import { stamp } from '../../src/sync/merge.ts';
 import { toChange } from '../../src/sync/protocol.ts';
 import { parseWatchBatch, WATCH_PREFIX, WATCH_STATUS_ID } from '../../src/watch.ts';
+import { parseSleepBatch, SLEEP_PREFIX } from '../../src/sleep.ts';
 
 // ---- minimal platform types (no @cloudflare/workers-types dependency) ----
 export interface D1Result<T = Record<string, unknown>> {
@@ -281,6 +282,18 @@ async function watchApi(request: Request, env: Env, path: string): Promise<Respo
       ...batch.upserts.map((workout) => ({ id: WATCH_PREFIX + workout.id, kind: 'watch-workout', workout })),
       ...batch.deletedIds.map((id) => ({ id: WATCH_PREFIX + id, kind: 'watch-workout', deleted: true })),
       { id: WATCH_STATUS_ID, connected: true, pairedAt: credential.pairedAt, lastSyncAt: new Date().toISOString() },
+    ]);
+    return json({ ok: true, received: batch.upserts.length + batch.deletedIds.length });
+  }
+  if (path === '/api/watch/sleep' && request.method === 'POST') {
+    const token = /^Bearer\s+([a-f\d]{64})$/i.exec(request.headers.get('authorization') ?? '')?.[1];
+    if (!token || !credential?.tokenHash || !equalHex(await sha256Hex(token), credential.tokenHash)) return fail(401, 'Reconnect the iPhone companion from Settings.');
+    let batch;
+    try { batch = parseSleepBatch(await smallJson(request)); } catch { return fail(400, 'Invalid sleep interval batch. Nothing was imported.'); }
+    await writeWatchRecords(env, [
+      ...batch.upserts.map((sleep) => ({ id: SLEEP_PREFIX + sleep.id, kind: 'watch-sleep', sleep })),
+      ...batch.deletedIds.map((id) => ({ id: SLEEP_PREFIX + id, kind: 'watch-sleep', deleted: true })),
+      { id: WATCH_STATUS_ID, lastSleepSyncAt: new Date().toISOString() },
     ]);
     return json({ ok: true, received: batch.upserts.length + batch.deletedIds.length });
   }

@@ -6,6 +6,8 @@ struct ConnectionState: Codable {
     var historyStart: Date
     var anchor: Data?
     var lastSyncAt: Date?
+    var sleepAnchor: Data?
+    var sleepRequested: Bool?
 }
 
 enum ConnectionStore {
@@ -71,6 +73,10 @@ final class LedgerAPI: NSObject, URLSessionTaskDelegate {
     }
     func upload(_ batch: WatchBatch, token: String) async throws -> UploadAcknowledgement {
         let data = try await post("/api/watch/workouts", data: JSONEncoder().encode(batch), token: token)
+        return try JSONDecoder().decode(UploadAcknowledgement.self, from: data)
+    }
+    func uploadSleep(_ batch: SleepBatch, token: String) async throws -> UploadAcknowledgement {
+        let data = try await post("/api/watch/sleep", data: JSONEncoder().encode(batch), token: token)
         return try JSONDecoder().decode(UploadAcknowledgement.self, from: data)
     }
     private func post(_ path: String, data: Data, token: String?) async throws -> Data {

@@ -8,6 +8,7 @@ import { allSessions, measurements, save, setsForSession, type AppMeasurement } 
 import { addDays, daysBetween, shortDate, today, weekKey } from '../dates.ts';
 import { cardioSheet, cardioThisWeek } from './cardio.ts';
 import { musclePreviewRow } from './muscle-preview.ts';
+import { trainingOverview } from './overview.ts';
 
 export async function renderTrain(root: HTMLElement): Promise<void> {
   const { week, items: all, suggestion, plan } = await weekBoard();
@@ -30,6 +31,7 @@ export async function renderTrain(root: HTMLElement): Promise<void> {
   const cardio = await cardioThisWeek();
 
   const wp = weekProgress(items, week);
+  const overview = await trainingOverview(week, end, wp.planned, wp.done, () => void renderTrain(root));
   const pace = wp.left === 0
     ? 'Every planned set is done. Nice week.'
     : wp.daysLeft === 1
@@ -52,49 +54,23 @@ export async function renderTrain(root: HTMLElement): Promise<void> {
   fill(root,
     h('header', { class: 'page-head train-head' },
       h('a', { class: 'program-line', href: '#more' }, programLine(plan).flatMap((t, i) => (i ? [' ', h('span', null, t)] : [h('span', null, t)]))),
-      h('div', { class: 'week-title' },
-        h('div', null, h('h1', null, 'Your training week'), h('p', { class: 'muted' }, `Week of ${shortDate(week)}`)),
-        h('p', { class: 'week-pct', 'aria-label': `${wp.pct}% of this week's sets done` }, `${wp.pct}`, h('span', null, '%')))),
-    // Phone: one column in priority order. Mac: the work on the left, the week's status on the right.
-    h('div', { class: 'cols train' },
-      h('div', { class: 'col' },
-        hero,
-        sugg && upcomingMuscles ? musclePreviewRow(sugg.template.name, upcomingMuscles, !!sugg.session) : null,
-        h('section', { class: 't-list', 'aria-labelledby': 'week-list-title' },
-          h('h2', { class: 'section-title', id: 'week-list-title' }, 'This week'),
-          h('ul', { class: 'week-list' }, items.map((i) => weekRow(i, i.template.key === suggestion)))),
-        optional.length
-          ? h('section', { class: 't-optional stack' },
-              h('h2', { class: 'section-title' }, 'Optional this week'),
-              h('p', { class: 'note' }, 'Extra pump days for when you have the energy. They don’t count toward the week.'),
-              h('ul', { class: 'week-list' }, optional.map((i) => weekRow(i, i.template.key === suggestion))))
-          : null,
-        legacyOpen.length
-          ? h('section', { class: 't-legacy' },
-              h('h2', { class: 'section-title' }, 'Open from your previous plan'),
-              h('ul', { class: 'week-list' },
-                legacyOpen.map((s) =>
-                  h('li', null, h('a', { class: 'week-row', 'data-plate': 'steel', href: `#w/${s.id}` }, plateEdge(0.5, false), h('span', { class: 'wr-main' }, h('strong', { class: 'wr-name' }, workoutName(s.template)), h('span', { class: 'muted' }, `Started ${shortDate(s.date)}. Finish it here.`)), h('span', { class: 'chip warn' }, 'Open'))))))
-          : null),
-      h('div', { class: 'col' },
+      h('div', { class: 'week-title' }, h('div', null, h('h1', null, 'Your training week'), h('p', { class: 'muted' }, `Week of ${shortDate(week)}`)), h('p', { class: 'week-pct', 'aria-label': `${wp.pct}% of this week's sets done` }, `${wp.pct}`, h('span', null, '%')))),
+    h('div', { class: 'cols train connected-home' },
+      h('div', { class: 'col training-primary' },
+        hero, overview.metrics,
         h('section', { class: 'week-block t-week', 'aria-label': 'Week progress' },
-          barbell(activeItems),
-          h('p', { class: 'week-line' },
-            h('span', { class: 'ws' }, h('strong', null, `${wp.done}`), ` of ${wp.planned} sets`),
-            h('span', { class: 'ws' }, h('strong', null, `${doneCount}`), ` of ${activeItems.length} workouts`),
-            h('span', { class: 'ws' }, daysLeft === 0 ? h('strong', null, 'Last') : h('strong', null, `${daysLeft}`), daysLeft === 0 ? ' day, ends tonight' : ` day${daysLeft === 1 ? '' : 's'} left`)),
-          h('p', { class: `week-pace${wp.left && wp.perDay > Math.max(...sizes) ? ' hard' : ''}` }, pace)),
-        blockNotice(plan),
-        weighedToday ? null : weighInCard(todayIso),
-        h('section', { class: 't-cardio', 'aria-labelledby': 'cardio-title' },
-          h('h2', { class: 'section-title', id: 'cardio-title' }, 'Cardio'),
-          h('div', { class: 'cardio-card', 'data-plate': 'cardio' },
-            plateEdge(cardio.count ? 1 : 0, cardio.count > 0),
-            h('div', { class: 'wr-main' },
-              h('strong', null, cardio.count ? `${cardio.count} session${cardio.count === 1 ? '' : 's'}, ${cardio.minutes} min this week` : 'No cardio logged this week'),
-              h('span', { class: 'muted' }, 'Incline walk, stair climber, bike and more')),
-            h('button', { type: 'button', class: 'btn primary small', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio'))))),
-  );
+          h('h2', { class: 'section-title' }, 'Your full program'), barbell(activeItems),
+          h('p', { class: 'week-line' }, h('span', { class: 'ws' }, h('strong', null, `${wp.done}`), ` of ${wp.planned} sets`), h('span', { class: 'ws' }, h('strong', null, `${doneCount}`), ` of ${activeItems.length} workouts`), h('span', { class: 'ws' }, h('strong', null, `${daysLeft}`), ` days left`)), h('p', { class: 'week-pace' }, pace)),
+        sugg && upcomingMuscles ? musclePreviewRow(sugg.template.name, upcomingMuscles, !!sugg.session) : null,
+        h('section', { class: 't-list', 'aria-labelledby': 'week-list-title' }, h('h2', { class: 'section-title', id: 'week-list-title' }, 'This week'), h('ul', { class: 'week-list' }, items.map((i) => weekRow(i, i.template.key === suggestion)))),
+        optional.length ? h('section', { class: 't-optional stack' }, h('h2', { class: 'section-title' }, 'Optional this week'), h('p', { class: 'note' }, 'Extra days do not change planned completion.'), h('ul', { class: 'week-list' }, optional.map((i) => weekRow(i, i.template.key === suggestion)))) : null,
+        legacyOpen.length ? h('section', { class: 't-legacy' }, h('h2', { class: 'section-title' }, 'Open from your previous plan'), h('ul', { class: 'week-list' }, legacyOpen.map((s) => h('li', null, h('a', { class: 'week-row', 'data-plate': 'steel', href: `#w/${s.id}` }, h('span', { class: 'wr-main' }, h('strong', { class: 'wr-name' }, workoutName(s.template)), h('span', { class: 'muted' }, `Started ${shortDate(s.date)}.`)), h('span', { class: 'chip warn' }, 'Open')))))) : null,
+        overview.chart),
+      h('aside', { class: 'col training-context' },
+        overview.latest, overview.recovery, blockNotice(plan), weighedToday ? null : weighInCard(todayIso),
+        h('section', { class: 't-cardio', 'aria-labelledby': 'cardio-title' }, h('h2', { class: 'section-title', id: 'cardio-title' }, 'Cardio'),
+          h('div', { class: 'cardio-card', 'data-plate': 'cardio' }, plateEdge(overview.cardioCount ? 1 : 0, overview.cardioCount > 0), h('div', { class: 'wr-main' }, h('strong', null, overview.cardioCount ? `${overview.cardioCount} activities, ${Math.round(overview.cardioMinutes)} min this week` : 'No cardio logged this week'), h('span', { class: 'muted' }, 'Manual entries and linked or separate Watch activity')), h('button', { type: 'button', class: 'btn primary small', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio'))))));
+
 }
 
 /** A bumper plate seen edge-on: empty, filling from the bottom, or full. */

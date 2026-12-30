@@ -67,3 +67,45 @@ public enum SyncDelivery {
         try commit()
     }
 }
+
+
+public struct WatchSleepInterval: Codable, Equatable, Sendable, Identifiable {
+    public let id: String
+    public let startTime: String
+    public let endTime: String
+    public let timeZone: String
+    public let sourceName: String
+    public let sourceBundleId: String
+    public let isWatch: Bool
+    public let stage: String
+    public init(id: String, startTime: String, endTime: String, timeZone: String, sourceName: String, sourceBundleId: String, isWatch: Bool, stage: String) {
+        self.id = id.lowercased(); self.startTime = startTime; self.endTime = endTime
+        self.timeZone = timeZone; self.sourceName = sourceName; self.sourceBundleId = sourceBundleId
+        self.isWatch = isWatch; self.stage = stage
+    }
+}
+public struct SleepBatch: Encodable, Sendable {
+    public let version = 1
+    public let upserts: [WatchSleepInterval]
+    public let deletedIds: [String]
+    public init(upserts: [WatchSleepInterval], deletedIds: [String]) {
+        self.upserts = upserts; self.deletedIds = deletedIds.map { $0.lowercased() }
+    }
+    public var count: Int { upserts.count + deletedIds.count }
+}
+public enum SleepDelivery {
+    public static func deliverPage(upserts: [WatchSleepInterval], deletedIds: [String], upload: (SleepBatch) async throws -> UploadAcknowledgement, commit: () throws -> Void) async throws {
+        var batches: [SleepBatch] = []
+        for start in stride(from: 0, to: upserts.count, by: 25) {
+            batches.append(SleepBatch(upserts: Array(upserts[start..<min(start + 25, upserts.count)]), deletedIds: []))
+        }
+        for start in stride(from: 0, to: deletedIds.count, by: 25) {
+            batches.append(SleepBatch(upserts: [], deletedIds: Array(deletedIds[start..<min(start + 25, deletedIds.count)])))
+        }
+        for batch in batches {
+            let ack = try await upload(batch)
+            guard ack.ok && ack.received == batch.count else { throw SyncContractError.incompleteAcknowledgement }
+        }
+        try commit()
+    }
+}

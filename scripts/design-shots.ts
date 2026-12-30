@@ -35,6 +35,10 @@ try {
     for (const [id, activity, category, minute] of [['00000000-0000-4000-8000-000000000001', 'Stair climber', 'cardio', '00'], ['00000000-0000-4000-8000-000000000002', 'Strength training', 'strength', '30']]) {
       await store.save('settings', { id: 'watch-workout:' + id, kind: 'watch-workout', workout: { id, activity, category, startTime: `2026-11-19T15:${minute}:00.000Z`, endTime: `2026-11-19T15:${minute === '00' ? '25' : '55'}:00.000Z`, localDate: '2026-11-19', timeZone: 'America/New_York', durationSec: 1500, sourceName: 'Sample Watch', sourceBundleId: 'example.watch', distanceM: null, activeEnergyKcal: null, avgHeartRate: 135, maxHeartRate: 155 } });
     }
+    for (let day = 13; day <= 19; day++) {
+      const id = `00000000-0000-4000-8000-${String(day + 100).padStart(12, '0')}`;
+      await store.save('settings', { id: 'watch-sleep:' + id, kind: 'watch-sleep', sleep: { id, stage: 'core', startTime: `2026-11-${day}T04:00:00Z`, endTime: `2026-11-${day}T11:00:00Z`, timeZone: 'America/New_York', sourceName: 'Sample Watch', sourceBundleId: 'example.watch', isWatch: true } });
+    }
     void schedule; void coach;
   });
   await p.goto(srv.url + '/#start/pull-a');
@@ -49,7 +53,7 @@ try {
     for (const mode of modes) {
       await p.emulateMedia({ colorScheme: mode });
       const shot = async (name: string) => { await p.waitForTimeout(250); await p.screenshot({ path: `${out}/${label}-${mode}-${name}.png` }); };
-      await p.goto(srv.url + '/#train'); await p.locator('.hero-card').waitFor(); await shot('train');
+      await p.goto(srv.url + '/#train'); await p.locator('.hero-card').waitFor(); await p.screenshot({ path: `${out}/${label}-${mode}-train.png`, fullPage: true });
       await p.goto(workoutUrl); await p.waitForSelector('.slot:visible'); await shot('workout');
       await p.locator('.slot').last().scrollIntoViewIfNeeded(); await shot('workout-scrolled');
       await p.getByRole('navigation', { name: 'Workout navigation' }).getByRole('button', { name: 'Exercises' }).click(); await shot('overview');
@@ -58,6 +62,7 @@ try {
       await p.getByRole('button', { name: 'Body', exact: true }).click(); await p.locator('.body-content').waitFor(); await shot('body');
       await p.getByRole('button', { name: 'Cardio', exact: true }).click(); await p.locator('.cardio-progress').waitFor(); await shot('cardio');
       await p.goto(srv.url + '/#history'); await p.locator('.calendar').waitFor(); await shot('history');
+      await p.goto(srv.url + '/#recap/2026-11-19'); await p.locator('.recap-layout').waitFor(); await p.screenshot({ path: `${out}/${label}-${mode}-recap.png`, fullPage: true });
       await p.goto(srv.url + '/#more'); await p.getByRole('button', { name: 'Change program' }).waitFor(); await shot('settings');
       if (await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error(`${label} ${mode}: horizontal overflow`);
     }
