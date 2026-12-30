@@ -850,10 +850,10 @@ html [hidden] { display: none; }
 .heart-metrics { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .heart-metrics > div { display: grid; gap: var(--space-1); }
 .heart-metrics strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
-.cols.train.connected-home { display: flex; flex-direction: column; gap: var(--space-6); }
+.cols.train.connected-home { display: flex; flex-direction: column; gap: var(--space-6); align-items: stretch; }
 .cols.train.connected-home > .col { display: contents; }
 .connected-home .t-next { order: 0; }
-.connected-home .overview-metrics { order: 1; }
+.connected-home .training-primary > .overview-metrics { order: 1; }
 .connected-home .latest-visit { order: 2; }
 .connected-home .recovery-block { order: 3; }
 .connected-home .t-week { order: 4; }
@@ -871,3 +871,6 @@ html [hidden] { display: none; }
 }
 
 @media (min-width: 64rem) { .recap-navigation { top: 0; } }
+
+button.link { border: 0; background: transparent; padding: var(--space-2) 0; min-height: 48px; text-align: left; }
+.recap-navigation .btn { min-width: 48px; min-height: 48px; }
