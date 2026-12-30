@@ -35,7 +35,7 @@ export async function trainingOverview(first: string, last: string, planned: num
     return { day, cardio: cardioActivityMinutes(cardioActivities(weeklyManual.filter((m) => m.date === day), w, links)), lifting: liftingMinutes(w) };
   });
   const max = Math.max(60, ...values.map((v) => v.cardio + v.lifting));
-  for (const value of values) bars.append(h('a', { class: 'training-day', href: `#recap/${value.day}`, 'aria-label': `${shortDate(value.day)}: ${Math.round(value.cardio)} cardio minutes, ${Math.round(value.lifting)} Watch lifting minutes` },
+  for (const value of values) bars.append(h(value.day > today() ? 'span' : 'a', { class: 'training-day', ...(value.day > today() ? {} : { href: `#recap/${value.day}` }), 'aria-label': `${shortDate(value.day)}: ${Math.round(value.cardio)} cardio minutes, ${Math.round(value.lifting)} Watch lifting minutes` },
     h('span', { class: 'note' }, value.cardio + value.lifting ? String(Math.round(value.cardio + value.lifting)) : '—'),
     h('span', { class: 'training-bar-stack' }, h('i', { class: 'cardio-time-bar', style: `height:${value.cardio / max * 100}%` }), h('i', { class: 'lifting-time-bar', style: `height:${value.lifting / max * 100}%` })),
     h('span', { class: 'note' }, new Date(`${value.day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' }))));

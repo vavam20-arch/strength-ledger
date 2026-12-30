@@ -6,7 +6,7 @@ import { unionSeconds } from './sleep.ts';
 
 export interface TrainingLink extends SyncedRecord {
   kind: 'training-link'; watchId: string; targetId: string; targetDate: string;
-  targetKind: 'cardio' | 'session'; durationSource: 'manual' | 'watch'; active: boolean;
+  targetKind: 'cardio' | 'session'; durationSource: 'manual' | 'watch'; active: boolean; separate?: boolean;
 }
 export interface CardioActivity { manual?: CardioEntry; watch?: WatchWorkout; minutes: number; pending: boolean; linked: boolean }
 export const activityFamily = (name: string): string => {
@@ -21,13 +21,13 @@ export const activityFamily = (name: string): string => {
 };
 /** Concurrent links resolve deterministically. A target and Watch recording are used once. */
 export function activeTrainingLinks(records: SyncedRecord[]): TrainingLink[] {
-  const rows = records.filter((r) => !r.deleted && r['kind'] === 'training-link' && r['active'] && r['watchId'] && r['targetId']) as TrainingLink[];
+  const rows = records.filter((r) => !r.deleted && r['kind'] === 'training-link' && r['watchId'] && ((r['active'] && r['targetId']) || r['separate'])) as TrainingLink[];
   rows.sort((a, b) => maxStamp(b).localeCompare(maxStamp(a)) || a.id.localeCompare(b.id));
   const used = new Set<string>(), result: TrainingLink[] = [];
   for (const row of rows) {
     const target = `${row.targetKind}|${row.targetId}|${row.targetDate}`;
-    if (used.has(row.watchId) || used.has(target)) continue;
-    used.add(row.watchId); used.add(target); result.push(row);
+    if (used.has(row.watchId) || (row.active && used.has(target))) continue;
+    used.add(row.watchId); if (row.active) used.add(target); result.push(row);
   }
   return result;
 }
@@ -40,7 +40,7 @@ export function cardioActivities(manual: CardioEntry[], watches: WatchWorkout[],
     return { manual: m, watch, minutes: watch && link?.durationSource === 'watch' ? watch.durationSec / 60 : m.durationMin, pending: false, linked: !!watch };
   });
   for (const watch of watches.filter((w) => w.category === 'cardio' && !used.has(w.id))) {
-    const pending = manual.some((m) => m.date === watch.localDate && activityFamily(m.activity) === activityFamily(watch.activity));
+    const pending = !links.some((l) => l.watchId === watch.id && !l.active && l.separate) && manual.some((m) => m.date === watch.localDate && activityFamily(m.activity) === activityFamily(watch.activity));
     result.push({ watch, minutes: watch.durationSec / 60, pending, linked: false });
   }
   return result;

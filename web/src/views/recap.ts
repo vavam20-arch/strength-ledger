@@ -87,7 +87,7 @@ async function linkSheet(watch: WatchWorkout, date: string, cardio: AppCardio[],
     const current = await get<TrainingLink>('settings', id);
     const latest = activeTrainingLinks(await getAll<SyncedRecord>('settings'));
     if (select.value && latest.some((l) => l.watchId !== watch.id && l.targetKind === kind && l.targetId === select.value && l.targetDate === date)) { toast('That entry is already linked. Review its current connection first.'); return; }
-    const values = { kind: 'training-link' as const, watchId: watch.id, targetId: select.value, targetDate: date, targetKind: kind, durationSource: duration.value as 'watch' | 'manual', active: !!select.value };
+    const values = { kind: 'training-link' as const, watchId: watch.id, targetId: select.value, targetDate: date, targetKind: kind, durationSource: duration.value as 'watch' | 'manual', active: !!select.value, separate: !select.value };
     if (current) await update<TrainingLink>('settings', id, values); else await save<TrainingLink>('settings', { id, ...values });
     syncSoon(); modal.close(); refresh(); toast(select.value ? 'Recording linked. Original records kept.' : 'Recording kept separate.');
   } }, h('p', null, `${watch.activity}, ${Math.round(watch.durationSec / 60)} min, ${shortDate(date)}. Check activity and timing before linking. Neither original record is deleted.`),

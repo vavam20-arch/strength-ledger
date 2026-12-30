@@ -56,7 +56,7 @@ export function sleepIntervals(records: SyncedRecord[]): SleepInterval[] {
 }
 /** Nights use a local noon-to-noon window. Naps within that window count as recorded sleep. */
 export function sleepDate(endTime: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(endTime));
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(Date.parse(endTime) - 1));
   const part = (key: string) => parts.find((p) => p.type === key)!.value;
   const date = `${part('year')}-${part('month')}-${part('day')}`;
   if (Number(part('hour')) < 12) return date;
@@ -70,9 +70,30 @@ export function unionSeconds(intervals: Array<{ startTime: string; endTime: stri
   for (const [a, b] of spans) { total += Math.max(0, b - Math.max(a, end)); end = Math.max(end, b); }
   return total / 1000;
 }
+function nextLocalNoon(after: number, timeZone: string): number {
+  const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const parts = (ms: number) => Object.fromEntries(format.formatToParts(new Date(ms)).filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)])) as Record<string, number>;
+  const p = parts(after), target = new Date(Date.UTC(p['year']!, p['month']! - 1, p['day']!, 12));
+  if (p['hour']! >= 12) target.setUTCDate(target.getUTCDate() + 1);
+  let guess = target.getTime();
+  // Resolve local noon against the offset at that instant, including DST transitions.
+  for (let i = 0; i < 3; i++) {
+    const q = parts(guess), asUTC = Date.UTC(q['year']!, q['month']! - 1, q['day']!, q['hour']!, q['minute']!, q['second']!);
+    guess = target.getTime() - (asUTC - Math.floor(guess / 1000) * 1000);
+  }
+  return guess;
+}
 export function sleepNights(intervals: SleepInterval[]): SleepNight[] {
   const nights = new Map<string, SleepInterval[]>();
-  for (const s of intervals) { const key = sleepDate(s.endTime, s.timeZone); nights.set(key, [...(nights.get(key) ?? []), s]); }
+  for (const raw of intervals) {
+    let cursor = Date.parse(raw.startTime); const end = Date.parse(raw.endTime);
+    while (cursor < end) {
+      const cut = Math.min(end, nextLocalNoon(cursor, raw.timeZone));
+      if (cut <= cursor) break;
+      const s = { ...raw, startTime: new Date(cursor).toISOString(), endTime: new Date(cut).toISOString() };
+      const key = sleepDate(s.endTime, s.timeZone); nights.set(key, [...(nights.get(key) ?? []), s]); cursor = cut;
+    }
+  }
   const result: SleepNight[] = [];
   for (const [date, rows] of nights) {
     const sources = new Map<string, SleepInterval[]>();

@@ -57,3 +57,21 @@ test('overlapping Watch strength recordings contribute time once', () => {
   assert.equal(liftingMinutes([a, b]), 30);
   assert.equal(cardioActivityMinutes(cardioActivities([], [watch, { ...watch, id: 'dup' }], [])), 30);
 });
+
+
+test('sleep intervals crossing local noon split once, without losing or doubling elapsed time', () => {
+  const long = interval(10, 'asleep', '2026-11-18T15:00:00Z', '2026-11-18T20:00:00Z');
+  const rows = sleepNights([long]);
+  assert.equal(rows.length, 2); assert.equal(rows[0]!.date, '2026-11-18'); assert.equal(rows[0]!.asleepSec, 7200);
+  assert.equal(rows[1]!.date, '2026-11-19'); assert.equal(rows[1]!.asleepSec, 10800);
+  assert.equal(sleepDate('2026-11-18T17:00:00Z', 'America/New_York'), '2026-11-18');
+});
+
+
+test('explicitly separate recordings remain distinct and count after owner review', () => {
+  const decision = { ...link, targetId: '', active: false, separate: true };
+  const links = activeTrainingLinks([decision]);
+  const activities = cardioActivities([manual], [watch], links);
+  assert.equal(activities.filter((a) => a.pending).length, 0);
+  assert.equal(cardioActivityMinutes(activities), 55);
+});

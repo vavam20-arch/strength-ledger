@@ -837,7 +837,7 @@ html [hidden] { display: none; }
 .training-legend span::before { content: ''; display: inline-block; width: .6rem; height: .6rem; margin-right: var(--space-2); border-radius: 2px; }
 .cardio-key::before { background: var(--plate-cardio); }
 .lifting-key::before { background: var(--plate-pull); }
-.recap-navigation { position: sticky; top: var(--header-h, 0); z-index: var(--z-sticky); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); background: var(--color-ground); border-bottom: 1px solid var(--color-rule); padding-block: var(--space-2); margin-bottom: var(--space-5); }
+.recap-navigation { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 3.25rem); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); background: var(--color-ground); border-bottom: 1px solid var(--color-rule); padding-block: var(--space-2); margin-bottom: var(--space-5); }
 .recap-navigation > .link { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 48px; }
 .recap-layout, .recap-primary, .recap-aside { display: grid; gap: var(--space-8); min-width: 0; }
 .recap-layout { align-items: start; }
@@ -869,3 +869,5 @@ html [hidden] { display: none; }
   .recap-lift-row { grid-template-columns: 1fr 1fr; align-items: start; gap: var(--space-4); }
   .recap-lift-row .mono { text-align: right; }
 }
+
+@media (min-width: 64rem) { .recap-navigation { top: 0; } }

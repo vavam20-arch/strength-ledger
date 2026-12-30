@@ -345,7 +345,7 @@ test('cardio: log a stair climber session from Train, see it in History, then fi
   assert.ok(await noSideScroll(phone), 'cardio sheet fits the screen');
   await shot(phone, '09-cardio-sheet');
   await sheet.getByRole('button', { name: 'Log cardio' }).click();
-  await phone.getByText('1 session, 20 min this week').waitFor();
+  await phone.getByText('1 activity, 20 min this week').waitFor();
   const saved = (await allIn<{ activity: string; durationMin: number; distance: number; distanceUnit: string; date: string; source: string }>(phone, 'cardio')).filter((c) => c.source === 'app');
   assert.deepEqual(saved.map((c) => [c.activity, c.durationMin, c.distance, c.distanceUnit, c.date]), [['Stair climber', 20, 1250, 'steps', '2026-11-09']]);
 
@@ -677,7 +677,7 @@ test('daily recap reconciles Watch cardio and shows sleep without duplicate hour
         await store.save('settings', { id: 'watch-sleep:' + id, kind: 'watch-sleep', sleep: { id, stage, startTime: '2026-11-02T04:00:00Z', endTime: '2026-11-02T11:00:00Z', timeZone: 'America/New_York', sourceName: 'Test source', sourceBundleId: source, isWatch } });
       }
     });
-    await page.goto(server.url + '/#train'); await page.getByRole('region', { name: 'Weekly training overview' }).waitFor();
+    await page.goto(server.url + '/#train'); await page.reload(); await page.getByRole('region', { name: 'Weekly training overview' }).waitFor();
     assert.match(await page.getByRole('region', { name: 'Weekly training overview' }).textContent() ?? '', /20 min/);
     assert.match(await page.getByRole('region', { name: 'Sleep and recovery' }).textContent() ?? '', /7 h 0 min/);
     await page.getByRole('button', { name: 'Quick check-in', exact: true }).click();

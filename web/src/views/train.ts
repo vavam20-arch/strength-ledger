@@ -69,7 +69,7 @@ export async function renderTrain(root: HTMLElement): Promise<void> {
       h('aside', { class: 'col training-context' },
         overview.latest, overview.recovery, blockNotice(plan), weighedToday ? null : weighInCard(todayIso),
         h('section', { class: 't-cardio', 'aria-labelledby': 'cardio-title' }, h('h2', { class: 'section-title', id: 'cardio-title' }, 'Cardio'),
-          h('div', { class: 'cardio-card', 'data-plate': 'cardio' }, plateEdge(overview.cardioCount ? 1 : 0, overview.cardioCount > 0), h('div', { class: 'wr-main' }, h('strong', null, overview.cardioCount ? `${overview.cardioCount} activities, ${Math.round(overview.cardioMinutes)} min this week` : 'No cardio logged this week'), h('span', { class: 'muted' }, 'Manual entries and linked or separate Watch activity')), h('button', { type: 'button', class: 'btn primary small', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio'))))));
+          h('div', { class: 'cardio-card', 'data-plate': 'cardio' }, plateEdge(overview.cardioCount ? 1 : 0, overview.cardioCount > 0), h('div', { class: 'wr-main' }, h('strong', null, overview.cardioCount ? `${overview.cardioCount} ${overview.cardioCount === 1 ? 'activity' : 'activities'}, ${Math.round(overview.cardioMinutes)} min this week` : 'No cardio logged this week'), h('span', { class: 'muted' }, 'Manual entries and linked or separate Watch activity')), h('button', { type: 'button', class: 'btn primary small', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio'))))));
 
 }
 
