@@ -54,6 +54,7 @@ try {
       await p.emulateMedia({ colorScheme: mode });
       const shot = async (name: string) => { await p.waitForTimeout(250); await p.screenshot({ path: `${out}/${label}-${mode}-${name}.png` }); };
       await p.goto(srv.url + '/#train'); await p.locator('.hero-card').waitFor(); await p.screenshot({ path: `${out}/${label}-${mode}-train.png`, fullPage: true });
+      await p.goto(srv.url + '/#recovery'); await p.locator('.sleep-week').waitFor(); await p.screenshot({ path: `${out}/${label}-${mode}-recovery.png`, fullPage: true });
       await p.goto(workoutUrl); await p.waitForSelector('.slot:visible'); await shot('workout');
       await p.locator('.slot').last().scrollIntoViewIfNeeded(); await shot('workout-scrolled');
       await p.getByRole('navigation', { name: 'Workout navigation' }).getByRole('button', { name: 'Exercises' }).click(); await shot('overview');

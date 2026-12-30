@@ -8,6 +8,8 @@ import { loadAppearance } from './theme.js';
 import { renderTrain } from './views/train.js';
 import { renderWorkout, startSession, prepareWorkoutVisit } from './views/workout.js';
 import { renderHistory } from './views/history.js';
+import { renderRecovery } from './views/recovery.js';
+import { recordingReviewCount } from './views/overview.js';
 import { renderRecap } from './views/recap.js';
 import { renderBody } from './views/body.js';
 import { renderMore } from './views/more.js';
@@ -24,7 +26,7 @@ function route()        {
   const [name, id] = hash.split('/');
   if (name === 'recap') return { name: 'recap', id };
   if (name === 'w' && id) return { name: 'workout', id };
-  if (name === 'history' || name === 'body' || name === 'more') return { name };
+  if (name === 'recovery' || name === 'history' || name === 'body' || name === 'more') return { name };
   return { name: 'train' };
 }
 
@@ -46,12 +48,18 @@ async function render()                {
     }
     const r = route();
     for (const a of tabs.querySelectorAll('a')) a.setAttribute('aria-current', a.dataset['tab'] === (r.name === 'workout' ? 'train' : r.name === 'recap' ? 'history' : r.name) ? 'page' : 'false');
+    const historyTab = tabs.querySelector                   ('[data-tab=history]') ;
+    historyTab.querySelector('.tab-badge')?.remove();
+    const pending = await recordingReviewCount();
+    historyTab.setAttribute('aria-label', pending ? `History, ${pending} recordings to review` : 'History');
+    if (pending) historyTab.append(h('span', { class: 'tab-badge', 'aria-hidden': 'true' }, String(pending)));
     main.dataset['view'] = r.name;
     if (r.name === 'workout') {
       if (lastRoute !== `workout:${r.id}`) prepareWorkoutVisit(r.id );
       await renderWorkout(main, r.id );
     }
     else if (r.name === 'recap') await renderRecap(main, r.id ?? '');
+    else if (r.name === 'recovery') await renderRecovery(main);
     else if (r.name === 'history') await renderHistory(main);
     else if (r.name === 'body') await renderBody(main);
     else if (r.name === 'more') await renderMore(main);

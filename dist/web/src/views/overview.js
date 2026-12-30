@@ -3,16 +3,16 @@ import { cardioBetween, setsBetween } from '../store.js';
 import { addDays, shortDate, today } from '../dates.js';
 import { h } from '../ui.js';
 import { healthWorkouts } from './watch.js';
-import { recoverySection } from './recovery.js';
 import { activeTrainingLinks, cardioActivities, cardioActivityMinutes, liftingMinutes } from '../../../src/recap.js';
 
 
-export async function trainingOverview(first        , last        , planned        , done        , refresh            )                                                                                                                                                {
+export async function trainingOverview(first        , last        , planned        , done        )                                                                                                                         {
   const start = addDays(today(), -30);
   const [manual, watches, allSets, settings] = await Promise.all([cardioBetween(start, today()), healthWorkouts(start, today()), setsBetween(start, today()), getAll              ('settings')]);
   const sets = allSets.filter((s) => s.completed && s.kind !== 'warmup'), links = activeTrainingLinks(settings);
   const weeklyManual = manual.filter((m) => m.date >= first && m.date <= last), weeklyWatch = watches.filter((w) => w.localDate >= first && w.localDate <= last);
-  const activities = cardioActivities(weeklyManual, weeklyWatch, links), cardioMin = cardioActivityMinutes(activities), pending = activities.filter((a) => a.pending).length;
+  const activities = cardioActivities(weeklyManual, weeklyWatch, links), cardioMin = cardioActivityMinutes(activities);
+  const pendingActivities = cardioActivities(manual, watches, links).filter((a) => a.pending), pending = pendingActivities.length;
   const stat = (label        , value        , note        ) => h('div', { class: 'overview-metric' }, h('span', { class: 'note' }, label), h('strong', null, value), h('span', { class: 'note' }, note));
   const metrics = h('section', { class: 'overview-metrics', 'aria-label': 'Weekly training overview' }, stat('Program', `${done} / ${planned}`, 'Planned sets'), stat('Cardio', `${Math.round(cardioMin)} min`, pending ? `${pending} recordings to review` : 'Linked activities counted once'), stat('Lifting time', `${Math.round(liftingMinutes(weeklyWatch))} min`, 'Watch recordings, including rest'));
   const dates = [...new Set([...sets.map((s) => s.performedDate), ...manual.map((c) => c.date), ...watches.map((w) => w.localDate)])].filter((d) => d <= today()).sort();
@@ -25,7 +25,7 @@ export async function trainingOverview(first        , last        , planned     
       h('a', { class: 'link', href: `#recap/${date}` }, 'Open daily recap'));
   } else latest.append(h('p', { class: 'note' }, 'No training recorded in the last 30 days. Your next session will appear here.'));
   if (pending) {
-    const day = activities.find((a) => a.pending) .watch .localDate;
+    const day = pendingActivities[0] .watch .localDate;
     latest.append(h('div', { class: 'recording-review' }, h('h3', null, `${pending} possible recording match${pending === 1 ? '' : 'es'}`), h('p', { class: 'note' }, 'Possible manual/Watch duplicates stay out of the combined cardio total until reviewed.'), h('a', { class: 'link', href: `#recap/${day}` }, 'Review recording connections')));
   }
   const chart = h('section', { class: 'training-time' }, h('h2', null, 'Time recorded this week'), h('p', { class: 'note' }, 'Cardio and Watch lifting time, minutes. Future and unrecorded days stay empty.'));
@@ -40,5 +40,11 @@ export async function trainingOverview(first        , last        , planned     
     h('span', { class: 'training-bar-stack' }, h('i', { class: 'cardio-time-bar', style: `height:${value.cardio / max * 100}%` }), h('i', { class: 'lifting-time-bar', style: `height:${value.lifting / max * 100}%` })),
     h('span', { class: 'note' }, new Date(`${value.day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' }))));
   chart.append(bars, h('p', { class: 'note training-legend' }, h('span', { class: 'cardio-key' }, 'Cardio'), h('span', { class: 'lifting-key' }, 'Lifting')));
-  return { metrics, latest, recovery: await recoverySection(today(), refresh), chart, cardioMinutes: cardioMin, cardioCount: activities.filter((a) => !a.pending).length };
+  return { metrics, latest, chart, cardioMinutes: cardioMin, cardioCount: activities.filter((a) => !a.pending).length };
+}
+
+export async function recordingReviewCount()                  {
+  const first = addDays(today(), -30);
+  const [manual, watches, settings] = await Promise.all([cardioBetween(first, today()), healthWorkouts(first, today()), getAll              ('settings')]);
+  return cardioActivities(manual, watches, activeTrainingLinks(settings)).filter((a) => a.pending).length;
 }

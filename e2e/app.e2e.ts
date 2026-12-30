@@ -175,11 +175,13 @@ test('catch-up logging dates new sets on the day they were done', async () => {
   assert.equal(sets.filter((s) => s.performedDate === '2026-11-02').length, 6);
 });
 
-test('weigh-in saves from the week board', async () => {
+test('weigh-in saves from Progress', async () => {
   await phone.goto(server.url + '/#train');
+  await phone.getByRole('link', { name: 'Progress', exact: true }).click();
+  await phone.getByRole('button', { name: 'Log weigh-in', exact: true }).click();
   await phone.getByLabel('Bodyweight in pounds').fill('217.4');
   await phone.getByRole('button', { name: 'Save' }).click();
-  await phone.waitForFunction(() => !document.querySelector('.weigh'));
+  await phone.getByText('217.4 lb', { exact: true }).last().waitFor();
   const m = await allIn<{ bodyWeight: number; date: string }>(phone, 'measurements');
   assert.deepEqual(m.map((x) => [x.date, x.bodyWeight]), [['2026-11-02', 217.4]]);
 });
@@ -306,7 +308,7 @@ test('the earlier app’s open Upper B is listed so it can be finished', async (
 test('targets on a new workout use the imported history', async (t) => {
   if (!existsSync(FITBOD)) return t.skip('private exports not present');
   await phone.goto(server.url + '/#train');
-  await phone.locator('.barbell').waitFor();
+  await phone.locator('.week-line').waitFor();
   await shot(phone, '07b-train-progress');
   await phone.emulateMedia({ colorScheme: 'dark' });
   await shot(phone, '07c-train-dark');
@@ -328,12 +330,12 @@ test('a new week starts empty on Monday', async () => {
   assert.match((await phone.locator('h1').textContent()) ?? '', /Your training week/);
   assert.equal(await phone.locator('.week-pct').textContent(), '0%');
   assert.match((await phone.locator('.week-line').textContent()) ?? '', /^0 of 83 sets0 of 6 workouts7 days left/);
-  assert.match((await phone.locator('.week-pace').textContent()) ?? '', /83 planned sets remain across 7 days including today/);
+  assert.match((await phone.locator('.week-pace').textContent()) ?? '', /83 planned sets remaining in your full program/);
 });
 
 test('cardio: log a stair climber session from Train, see it in History, then fix it', async () => {
   await phone.goto(server.url + '/#train');
-  await phone.getByText('No cardio logged this week').waitFor();
+  await phone.locator('.hero-card').waitFor();
   await phone.getByRole('button', { name: 'Log cardio' }).click();
   const sheet = phone.getByRole('dialog', { name: 'Log cardio' });
   await sheet.getByRole('button', { name: 'Stair climber' }).click();
@@ -345,7 +347,7 @@ test('cardio: log a stair climber session from Train, see it in History, then fi
   assert.ok(await noSideScroll(phone), 'cardio sheet fits the screen');
   await shot(phone, '09-cardio-sheet');
   await sheet.getByRole('button', { name: 'Log cardio' }).click();
-  await phone.getByText('1 activity, 20 min this week').waitFor();
+  await phone.getByRole('dialog').waitFor({ state: 'hidden' });
   const saved = (await allIn<{ activity: string; durationMin: number; distance: number; distanceUnit: string; date: string; source: string }>(phone, 'cardio')).filter((c) => c.source === 'app');
   assert.deepEqual(saved.map((c) => [c.activity, c.durationMin, c.distance, c.distanceUnit, c.date]), [['Stair climber', 20, 1250, 'steps', '2026-11-09']]);
 
@@ -456,7 +458,7 @@ test('programs: deload week is lighter and leaves no mark on later targets', asy
   assert.deepEqual(await phone.locator('.week-list').first().locator('.wr-name').allTextContents(), ['Upper Heavy', 'Lower Heavy', 'Upper Volume', 'Lower Volume']);
   await phone.getByText('Optional this week').waitFor();
   assert.match((await phone.locator('.week-line').textContent()) ?? '', /0 of 4 workouts/);
-  assert.equal(await phone.locator('.barbell .plate').count(), 4);
+  assert.equal(await phone.locator('.week-list').first().locator('.week-row').count(), 4);
   await shot(phone, '13-upper-lower');
   await phone.locator('.week-row', { hasText: 'Upper Heavy' }).click();
   await phone.waitForSelector('.slot:visible');
@@ -656,6 +658,7 @@ test('Apple Health summaries appear in History without changing planned sets or 
     await shot(page, 'health-history');
     await page.goto(server.url + '/#train'); await page.locator('.hero-card').waitFor();
     assert.match(await page.locator('.week-line').textContent() ?? '', /0 of 83 sets0 of 6 workouts/);
+    await page.goto(server.url + '/#history'); await page.locator('.t-cardio').waitFor();
     assert.match(await page.locator('.t-cardio').textContent() ?? '', /25 min this week/);
     assert.equal(await countIn(page, 'cardio'), 0, 'Watch context does not create manual cardio entries');
     await page.goto(server.url + '/#more'); await page.getByRole('heading', { name: 'Apple Health', exact: true }).waitFor();
@@ -677,8 +680,10 @@ test('daily recap reconciles Watch cardio and shows sleep without duplicate hour
         await store.save('settings', { id: 'watch-sleep:' + id, kind: 'watch-sleep', sleep: { id, stage, startTime: '2026-11-02T04:00:00Z', endTime: '2026-11-02T11:00:00Z', timeZone: 'America/New_York', sourceName: 'Test source', sourceBundleId: source, isWatch } });
       }
     });
-    await page.goto(server.url + '/#train'); await page.reload(); await page.getByRole('region', { name: 'Weekly training overview' }).waitFor();
+    await page.goto(server.url + '/#history'); await page.reload(); await page.locator('.activity-details > summary').click(); await page.getByRole('region', { name: 'Weekly training overview' }).waitFor();
     assert.match(await page.getByRole('region', { name: 'Weekly training overview' }).textContent() ?? '', /20 min/);
+    await page.getByRole('link', { name: 'Recovery', exact: true }).click();
+    await page.getByRole('region', { name: 'Sleep and recovery' }).waitFor();
     assert.match(await page.getByRole('region', { name: 'Sleep and recovery' }).textContent() ?? '', /7 h 0 min/);
     await page.getByRole('button', { name: 'Quick check-in', exact: true }).click();
     const check = page.getByRole('dialog'); await check.getByRole('combobox', { name: 'Energy, 1–5' }).selectOption('3'); await check.getByRole('combobox', { name: 'Muscle soreness, 1–5' }).selectOption('2'); await check.getByRole('button', { name: 'Save check-in' }).click();
@@ -694,8 +699,37 @@ test('daily recap reconciles Watch cardio and shows sleep without duplicate hour
     await shot(page, 'sleep-daily-recap'); assert.ok(await noSideScroll(page));
     await page.goto(server.url + '/#train'); await page.locator('.week-line').waitFor();
     assert.match(await page.locator('.week-line').textContent() ?? '', /0 of 83 sets0 of 6 workouts/);
-    assert.match(await page.getByRole('region', { name: 'Weekly training overview' }).textContent() ?? '', /25 min/);
+    assert.equal(await page.locator('.latest-visit, .sleep-week, .overview-metrics, .weigh').count(), 0, 'Train stays focused');
+    await page.getByRole('link', { name: 'Open Recovery', exact: true }).click(); await page.getByRole('region', { name: 'Sleep and recovery' }).waitFor();
     assert.match(await page.getByRole('region', { name: 'Sleep and recovery' }).textContent() ?? '', /Energy 3\/5, soreness 2\/5/);
+  } finally { await ctx.close(); }
+});
+
+test('five tabs keep Train focused and Recovery reachable on a narrow phone', async () => {
+  const [ctx, page] = await newDevice('phone');
+  try {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(server.url + '/#train'); await page.locator('.hero-card').waitFor();
+    assert.equal(await page.locator('#tabs a').count(), 5);
+    assert.equal(await page.locator('.latest-visit, .sleep-week, .overview-metrics, .weigh').count(), 0);
+    assert.equal(await page.locator('#tabs [aria-current="page"]').textContent(), 'Train');
+    const hero = await page.locator('.hero-card').boundingBox();
+    assert.ok(hero && hero.y + hero.height < 600, 'start workout is visible without scrolling');
+    await page.getByRole('link', { name: 'Open Recovery', exact: true }).click();
+    await page.getByRole('heading', { name: 'Recovery', exact: true }).waitFor();
+    assert.equal(await page.locator('#tabs [aria-current="page"]').textContent(), 'Recovery');
+    await page.getByLabel('Recovery date').fill('2026-11-01');
+    await page.getByLabel('Recovery date').press('Tab');
+    await page.getByRole('button', { name: 'Quick check-in', exact: true }).click();
+    await page.getByRole('dialog').getByText('Nov 1. Optional, self-reported.', { exact: false }).waitFor();
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    for (const mode of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: mode });
+      assert.ok(await noSideScroll(page), `${mode}: no horizontal overflow at 320px`);
+      for (const tab of await page.locator('#tabs a').all()) {
+        const box = await tab.boundingBox(); assert.ok(box && box.width >= 48 && box.height >= 48, 'thumb-sized navigation');
+      }
+    }
   } finally { await ctx.close(); }
 });
 

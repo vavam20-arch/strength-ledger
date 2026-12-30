@@ -45,7 +45,7 @@ export async function renderBody(root             )                {
 
   fill(
     root,
-    h('header', { class: 'page-head' }, h('h1', null, 'Progress'), h('p', { class: 'muted' }, 'Your training, over time.')),
+    h('header', { class: 'page-head' }, h('h1', null, 'Progress'), h('p', { class: 'muted' }, 'Your training, over time.'), h('button', { class: 'btn small', type: 'button', onclick: async () => { activeTab = 'body'; await renderBody(root); root.querySelector                  ('[aria-label="Bodyweight in pounds"]')?.focus(); } }, 'Log weigh-in')),
     h('div', { class: 'progress-tabs', role: 'group', 'aria-label': 'Progress section' }, (['strength', 'body', 'cardio']         ).map((tab) => h('button', { class: `btn ghost${activeTab === tab ? ' selected' : ''}`, 'aria-pressed': String(activeTab === tab), onclick: () => { activeTab = tab; void renderBody(root); } }, tab === 'strength' ? 'Strength' : tab === 'body' ? 'Body' : 'Cardio'))),
     activeTab === 'strength' ? await strengthSection() : activeTab === 'cardio' ? await cardioProgress() : h('section', { class: 'body-content' },
     h('div', { class: 'row between' }, h('h2', null, 'Body measurements'), h('button', { class: 'btn small', onclick: () => editGoal(root) }, `Goal: ${goalLb} lb`)),
