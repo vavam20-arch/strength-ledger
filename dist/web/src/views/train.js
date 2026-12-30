@@ -6,7 +6,7 @@ import { plannedMuscles } from '../../../src/muscle-preview.js';
 import { DELOAD_ID, programById,                           } from '../../../src/program/programs.js';
 import { allSessions, measurements, save, setsForSession,                     } from '../store.js';
 import { addDays, daysBetween, shortDate, today, weekKey } from '../dates.js';
-import { cardioSheet, cardioThisWeek } from './cardio.js';
+import { cardioSheet } from './cardio.js';
 import { musclePreviewRow } from './muscle-preview.js';
 import { trainingOverview } from './overview.js';
 
@@ -24,11 +24,9 @@ export async function renderTrain(root             )                {
     sugg.session ? await setsForSession(sugg.session.id) : [],
     exerciseName,
   ) : null;
-  const sizes = items.map((i) => i.planned);
   const legacyOpen = (await allSessions()).filter((s) => s.status === 'open' && s.programId == null).sort((a, b) => b.date.localeCompare(a.date));
   const todayIso = today();
   const weighedToday = (await measurements()).some((m) => m.date === todayIso && m.bodyWeight != null);
-  const cardio = await cardioThisWeek();
 
   const wp = weekProgress(items, week);
   const overview = await trainingOverview(week, end, wp.planned, wp.done, () => void renderTrain(root));
