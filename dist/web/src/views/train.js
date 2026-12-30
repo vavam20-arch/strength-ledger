@@ -1,11 +1,13 @@
 // Train stays focused on starting a workout and the full weekly program.
 
 import { fill, h, icon } from '../ui.js';
-import { plateOf, weekBoard, weekProgress, workoutName,               } from '../coach.js';
+import { exerciseName, sessionSlots, plateOf, weekBoard, weekProgress, workoutName,               } from '../coach.js';
 import { DELOAD_ID, programById,                           } from '../../../src/program/programs.js';
-import { allSessions } from '../store.js';
+import { allSessions, setsForSession } from '../store.js';
 import { addDays, daysBetween, shortDate, today, weekKey } from '../dates.js';
 import { cardioSheet } from './cardio.js';
+import { plannedMuscles } from '../../../src/muscle-preview.js';
+import { musclePreviewRow } from './muscle-preview.js';
 import { recoveryPreview } from './recovery.js';
 
 export async function renderTrain(root             )                {
@@ -20,6 +22,7 @@ export async function renderTrain(root             )                {
   const legacyOpen = (await allSessions()).filter((s) => s.status === 'open' && s.programId == null).sort((a, b) => b.date.localeCompare(a.date));
   const wp = weekProgress(items, week);
   const recovery = await recoveryPreview();
+  const muscles = sugg ? musclePreviewRow(sugg.template.name, plannedMuscles(sugg.session ? sessionSlots(sugg.session) : sugg.template.slots, sugg.session ? await setsForSession(sugg.session.id) : [], exerciseName), !!sugg.session)?.querySelector('button') ?? null : null;
   const hero = sugg
     ? h('a', {
         class: 'hero-card t-next',
@@ -41,6 +44,7 @@ export async function renderTrain(root             )                {
     h('div', { class: 'cols train focused-train' },
       h('div', { class: 'col training-primary' },
         hero,
+        h('div', { class: 'row train-actions' }, muscles, h('button', { type: 'button', class: 'btn ghost', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio')),
         h('section', { class: 'week-block t-week', 'aria-label': 'Week progress' },
           h('h2', { class: 'section-title' }, 'Week progress'),
           h('p', { class: 'week-line' }, h('span', { class: 'ws' }, h('strong', null, `${wp.done}`), ` of ${wp.planned} sets`), h('span', { class: 'ws' }, h('strong', null, `${doneCount}`), ` of ${activeItems.length} workouts`), h('span', { class: 'ws' }, h('strong', null, `${daysLeft}`), ` days left`)), h('p', { class: 'week-pace' }, `${wp.left} planned sets remaining in your full program.`)),
@@ -49,8 +53,7 @@ export async function renderTrain(root             )                {
         legacyOpen.length ? h('section', { class: 't-legacy' }, h('h2', { class: 'section-title' }, 'Open from your previous plan'), h('ul', { class: 'week-list' }, legacyOpen.map((s) => h('li', null, h('a', { class: 'week-row', 'data-plate': 'steel', href: `#w/${s.id}` }, h('span', { class: 'wr-main' }, h('strong', { class: 'wr-name' }, workoutName(s.template)), h('span', { class: 'muted' }, `Started ${shortDate(s.date)}.`)), h('span', { class: 'chip warn' }, 'Open')))))) : null,
         ),
       h('aside', { class: 'col training-context' },
-        recovery, blockNotice(plan),
-        h('button', { type: 'button', class: 'btn ghost', onclick: () => void cardioSheet({ onSaved: () => void renderTrain(root) }) }, icon('plus'), 'Log cardio'))));
+        recovery, blockNotice(plan))));
 
 }
 

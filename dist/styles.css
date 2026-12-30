@@ -898,3 +898,6 @@ button.link { border: 0; background: transparent; padding: var(--space-2) 0; min
   .history-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .tab-badge { top: var(--space-1); right: var(--space-1); }
 }
+
+.train-actions { flex-wrap: wrap; gap: var(--space-3); }
+.train-actions .btn { min-height: 48px; }
