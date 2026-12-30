@@ -202,7 +202,7 @@ html [hidden] { display: none; }
 .pill.error { color: var(--color-bad); }
 .pill.error::before { background: var(--color-bad); }
 .tabbar {
-  position: fixed; inset: auto 0 0 0; z-index: var(--z-sticky); display: grid; grid-template-columns: repeat(4, 1fr);
+  position: fixed; inset: auto 0 0 0; z-index: var(--z-sticky); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: var(--space-1) max(var(--space-2), env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 2px) max(var(--space-2), env(safe-area-inset-left, 0px));
   background: color-mix(in srgb, var(--color-surface) 88%, transparent); backdrop-filter: saturate(1.4) blur(18px); -webkit-backdrop-filter: saturate(1.4) blur(18px); border-top: 1px solid var(--color-rule);
 }
@@ -874,3 +874,30 @@ html [hidden] { display: none; }
 
 button.link { border: 0; background: transparent; padding: var(--space-2) 0; min-height: 48px; text-align: left; }
 .recap-navigation .btn { min-width: 48px; min-height: 48px; }
+
+/* Focused navigation: workout actions on Train, review in dedicated tabs. */
+.tabbar a { position: relative; min-width: 0; }
+.tab-badge { position: absolute; top: 0; right: var(--space-2); min-width: 1.1rem; padding-inline: var(--space-1); border-radius: var(--radius-tag); background: var(--color-focus); color: var(--color-surface); font-size: var(--text-xs); }
+.focused-train { display: flex; flex-direction: column; gap: var(--space-5); }
+.cols.train.focused-train > .col { display: flex; flex-direction: column; gap: var(--space-4); }
+.focused-train .training-primary > * { order: initial; }
+.focused-train .week-block { padding-block: var(--space-3); }
+.focused-train .section-title { margin-top: 0; }
+.recovery-preview { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-4); border-block: 1px solid var(--color-rule); text-decoration: none; color: var(--color-text); min-height: 48px; }
+.recovery-preview > span:first-child { display: grid; gap: var(--space-1); }
+.recovery-page { max-width: 48rem; }
+.recovery-date { flex-wrap: wrap; margin-bottom: var(--space-5); max-width: 48rem; }
+.recovery-date input { min-height: 48px; }
+.history-overview { display: grid; gap: var(--space-5); margin-bottom: var(--space-6); }
+.history-overview .latest-visit { padding-top: 0; }
+.activity-details { border-block: 1px solid var(--color-rule); }
+.activity-details > summary { min-height: 48px; cursor: pointer; padding-block: var(--space-3); font-weight: 600; }
+.activity-details[open] { padding-bottom: var(--space-4); }
+@media (min-width: 64rem) {
+  .cols.train.focused-train { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr); gap: var(--space-10); align-items: start; }
+  .history-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .tab-badge { top: var(--space-1); right: var(--space-1); }
+}
+
+.train-actions { flex-wrap: wrap; gap: var(--space-3); }
+.train-actions .btn { min-height: 48px; }

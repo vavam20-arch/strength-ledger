@@ -4,6 +4,9 @@ import { fill, fmtNum, h, icon, sheet, stepper, toast } from '../ui.ts';
 import { exerciseFor, exerciseName, plateOf, workoutName, type Plate } from '../coach.ts';
 import { cardioBetween, getSession, remove, setsBetween, update, type AppCardio, type AppSet } from '../store.ts';
 import { addDays, longDate, monthTitle, parseIso, today, toIso } from '../dates.ts';
+import { weekKey } from '../dates.ts';
+import { weekBoard, weekProgress } from '../coach.ts';
+import { trainingOverview } from './overview.ts';
 import { syncSoon } from '../sync-client.ts';
 import { cardioSheet, formatCardio } from './cardio.ts';
 import { healthWorkouts, healthDaySection } from './watch.ts';
@@ -15,6 +18,8 @@ let searchQuery = '';
 let searchVersion = 0;
 
 export async function renderHistory(root: HTMLElement): Promise<void> {
+  const board = await weekBoard(), progress = weekProgress(board.items.filter((i) => !i.template.optional), board.week);
+  const overview = await trainingOverview(weekKey(today()), addDays(weekKey(today()), 6), progress.planned, progress.done);
   const first = `${month}-01`;
   const d = parseIso(first);
   const last = toIso(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12));
@@ -91,6 +96,9 @@ export async function renderHistory(root: HTMLElement): Promise<void> {
   fill(
     root,
     h('header', { class: 'page-head' }, h('h1', null, 'History')),
+    h('div', { class: 'history-overview' },
+      h('div', { class: 'stack' }, overview.latest, h('div', { class: 't-cardio' }, h('p', { class: 'note' }, overview.cardioCount ? `${overview.cardioCount} ${overview.cardioCount === 1 ? 'activity' : 'activities'}, ${Math.round(overview.cardioMinutes)} min this week` : 'No cardio logged this week'), h('button', { type: 'button', class: 'btn', onclick: () => void cardioSheet({ onSaved: () => void renderHistory(root) }) }, icon('plus'), 'Log cardio'))),
+      h('details', { class: 'activity-details' }, h('summary', null, 'This week’s activity'), overview.metrics, overview.chart)),
     search, results, calendar,
   );
   await drawSearch();

@@ -1,6 +1,6 @@
 import { get, getAll } from '../db.js';
 import { save, update } from '../store.js';
-import { h, sheet, toast } from '../ui.js';
+import { fill, h, sheet, toast } from '../ui.js';
 import { addDays, shortDate, today } from '../dates.js';
 import { syncSoon } from '../sync-client.js';
 import { sleepIntervals, sleepNights,                 } from '../../../src/sleep.js';
@@ -58,4 +58,24 @@ export async function checkInSheet(date        , refresh            , effortOnly
     syncSoon(); modal.close(); refresh(); toast('Check-in saved.');
   } }, h('p', { class: 'note' }, `${shortDate(date)}. Optional, self-reported. Your program stays unchanged.`), fields.map((f) => f.label), h('button', { type: 'submit', class: 'btn primary' }, 'Save check-in'));
   const modal = sheet(effortOnly ? 'How hard was this visit?' : 'Your check-in', form);
+}
+
+let recoveryDate = today();
+export async function renderRecovery(root             )                {
+  const date = h('input', { type: 'date', value: recoveryDate, max: today(), 'aria-label': 'Recovery date', onchange: () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date.value) && date.value <= today()) { recoveryDate = date.value; void renderRecovery(root); }
+  } });
+  fill(root,
+    h('header', { class: 'page-head' }, h('h1', null, 'Recovery'), h('p', { class: 'muted' }, 'Sleep and how you feel, alongside your training.')),
+    h('div', { class: 'recovery-date row between' }, h('label', { for: 'recovery-date' }, 'Night ending'), Object.assign(date, { id: 'recovery-date' }),
+      h('button', { type: 'button', class: 'btn ghost small', onclick: () => { recoveryDate = today(); void renderRecovery(root); } }, 'Today')),
+    h('div', { class: 'recovery-page' }, await recoverySection(recoveryDate, () => void renderRecovery(root))),
+    h('a', { class: 'link', href: '#more' }, 'Manage Apple Health connection'));
+}
+
+export async function recoveryPreview()                       {
+  const night = (await sleepHistory()).find((n) => n.date === today());
+  return h('a', { class: 'recovery-preview', href: '#recovery', 'aria-label': 'Open Recovery' },
+    h('span', null, h('strong', null, 'Recovery'), h('span', { class: 'note' }, night ? `${sleepTime(night.asleepSec)} recorded sleep last night` : 'View sleep and your daily check-in')),
+    h('span', { class: 'note' }, 'View'));
 }
