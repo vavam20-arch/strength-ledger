@@ -790,6 +790,45 @@ test('hip measurements persist offline and partial saves preserve other tape rea
   } finally { await ctx.close(); }
 });
 
+test('tape history preserves raw units and compares matching relaxed and flexed arms offline', async () => {
+  const [ctx, page] = await newDevice('phone');
+  try {
+    await page.evaluate(async () => {
+      const store = await import('/web/src/store.js');
+      const common = { bodyWeight: null, waist: null, chest: null, shoulders: null, leftArm: null, rightArm: null, leftCalf: null, rightCalf: null };
+      await store.save('measurements', { ...common, id: 'fixture-old-tape', date: '2026-09-15', source: 'earlier-app', bodyWeight: 180, waist: 28.1, leftArm: 10.4, rightArm: 10.5 });
+      await store.save('measurements', { ...common, id: 'fixture-relaxed-tape', date: '2026-10-15', source: 'app', leftArmRelaxed: 12.1, rightArmRelaxed: 12.2 });
+    });
+    await page.goto(server.url + '/#body'); await page.getByRole('button', { name: 'Body', exact: true }).click();
+    await page.locator('.tape > summary').click();
+    for (const [name, value] of [['Left arm, relaxed in inches', '12.5'], ['Right arm, relaxed in inches', '12.6'], ['Left arm, flexed in inches', '14.8'], ['Right arm, flexed in inches', '14.9']]) await page.getByLabel(name, { exact: true }).fill(value);
+    await page.getByRole('button', { name: 'Save measurements', exact: true }).click();
+    await page.locator('.tape:not([open])').waitFor(); await page.locator('.tape > summary').click(); await page.locator('.tape-history > summary').click();
+    assert.match(await page.locator('.tape-comparison-table tr[data-field=leftArmFlexed]').textContent() ?? '', /No match/);
+    await page.getByRole('button', { name: 'Review measurement units and arm position for 2026-09-15', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Review measurement record' });
+    await dialog.getByLabel('Original tape unit', { exact: true }).selectOption('cun');
+    await dialog.getByLabel('Original arm position', { exact: true }).selectOption('flexed');
+    await dialog.getByLabel('Unit is an assumption', { exact: true }).check();
+    await dialog.getByRole('button', { name: 'Save measurement review', exact: true }).click(); await dialog.waitFor({ state: 'hidden' });
+    await page.locator('.tape:not([open])').waitFor(); await page.locator('.tape > summary').click(); await page.locator('.tape-history > summary').click();
+    const flexed = page.locator('.tape-comparison-table tr[data-field=leftArmFlexed]');
+    assert.match(await flexed.textContent() ?? '', /Unit assumption.*14.8 in.*13.6 in.*\+1.2 in/);
+    const relaxed = page.locator('.tape-comparison-table tr[data-field=leftArmRelaxed]');
+    assert.match(await relaxed.textContent() ?? '', /12.5 in.*12.1 in.*\+0.4 in/);
+    const raw = (await allIn<{ id: string; leftArm: number; bodyWeight: number }>(page, 'measurements')).find((m) => m.id === 'fixture-old-tape')!;
+    assert.equal(raw.leftArm, 10.4); assert.equal(raw.bodyWeight, 180);
+    await shot(page, 'tape-position-comparisons'); assert.ok(await noSideScroll(page));
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller); await ctx.setOffline(true); await page.reload();
+    await page.getByRole('button', { name: 'Body', exact: true }).click(); await page.locator('.tape > summary').click(); await page.locator('.tape-history > summary').click();
+    assert.match(await page.locator('.tape-comparison-table tr[data-field=leftArmFlexed]').textContent() ?? '', /13.6 in/);
+    await page.getByRole('button', { name: 'Review measurement units and arm position for 2026-09-15', exact: true }).click();
+    const saved = page.getByRole('dialog', { name: 'Review measurement record' });
+    assert.equal(await saved.getByLabel('Original tape unit', { exact: true }).inputValue(), 'cun');
+    assert.equal(await saved.getByLabel('Original arm position', { exact: true }).inputValue(), 'flexed');
+  } finally { await ctx.close(); }
+});
+
 test('no errors in the browser console', () => {
   assert.deepEqual(errors, []);
 });

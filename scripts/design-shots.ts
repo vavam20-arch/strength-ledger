@@ -39,6 +39,10 @@ try {
       const id = `00000000-0000-4000-8000-${String(day + 100).padStart(12, '0')}`;
       await store.save('settings', { id: 'watch-sleep:' + id, kind: 'watch-sleep', sleep: { id, stage: 'core', startTime: `2026-11-${day}T04:00:00Z`, endTime: `2026-11-${day}T11:00:00Z`, timeZone: 'America/New_York', sourceName: 'Sample Watch', sourceBundleId: 'example.watch', isWatch: true } });
     }
+    const commonTape = { bodyWeight: null, waist: null, chest: null, shoulders: null, leftArm: null, rightArm: null, leftCalf: null, rightCalf: null };
+    await store.save('measurements', { ...commonTape, id: 'fixture-tape-old', date: '2026-09-15', source: 'earlier-app', waist: 28.1, leftArm: 10.4, rightArm: 10.5 });
+    await store.save('settings', { id: 'tape-review:fixture-tape-old', kind: 'tape-review', measurementId: 'fixture-tape-old', unit: 'cun', armMethod: 'flexed', unitAssumed: true });
+    await store.save('measurements', { ...commonTape, id: 'fixture-tape-current', date: '2026-11-19', source: 'app', waist: 32.3, leftArmRelaxed: 12.5, rightArmRelaxed: 12.6, leftArmFlexed: 14.8, rightArmFlexed: 14.9 });
     void schedule; void coach;
   });
   await p.goto(srv.url + '/#start/pull-a');
@@ -62,6 +66,9 @@ try {
       await p.goto(srv.url + '/#body'); await p.getByRole('button', { name: 'Strength', exact: true }).click(); await p.locator('.group-card').first().waitFor(); await shot('strength');
       await p.getByRole('button', { name: 'Body', exact: true }).click(); await p.locator('.body-content').waitFor(); await shot('body');
       await p.locator('.tape > summary').click(); await p.locator('.tape').scrollIntoViewIfNeeded(); await shot('tape');
+      await p.locator('.tape-history > summary').click(); await p.locator('.tape-comparison-table').scrollIntoViewIfNeeded(); await shot('tape-comparisons');
+      await p.getByRole('button', { name: 'Review measurement units and arm position for 2026-09-15', exact: true }).click(); await shot('tape-review');
+      await p.getByRole('dialog', { name: 'Review measurement record' }).getByRole('button', { name: 'Done', exact: true }).click(); await p.getByRole('dialog').waitFor({ state: 'hidden' });
       await p.getByRole('button', { name: 'Measurement guide', exact: true }).click();
       const guide = p.getByRole('dialog', { name: 'Body measurement guide' }); await guide.locator('canvas[data-site=hips]').waitFor(); await shot('measurement-guide');
       await guide.getByRole('button', { name: 'Back', exact: true }).click(); await guide.locator('canvas[data-angle="180"]').waitFor(); await shot('measurement-guide-back');

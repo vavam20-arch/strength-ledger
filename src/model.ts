@@ -100,6 +100,11 @@ export interface Measurement {
   hips?: number | null;
   leftArm: number | null;
   rightArm: number | null;
+  /** Separate, optional fields keep flexed and relaxed arm histories comparable. */
+  leftArmRelaxed?: number | null;
+  rightArmRelaxed?: number | null;
+  leftArmFlexed?: number | null;
+  rightArmFlexed?: number | null;
   leftCalf: number | null;
   rightCalf: number | null;
   source: string;

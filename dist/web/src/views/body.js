@@ -4,11 +4,13 @@ import { fill, h, icon, sheet, toast } from '../ui.js';
 import { measurements, save, update,                     } from '../store.js';
 import { addDays, daysBetween, shortDate, today } from '../dates.js';
 import { syncSoon } from '../sync-client.js';
-import { get } from '../db.js';
+import { get, getAll } from '../db.js';
 
 import { cardioProgress } from './cardio.js';
 import { strengthSection } from './strength.js';
 import { openMeasurementGuide } from './measurement-guide.js';
+import { TAPE_FIELDS, tapeReadings, tapeReview } from '../../../src/measurements.js';
+import { tapeHistory } from './tape-history.js';
 
 let goalLb = 205;
 let activeTab                                 = 'strength';
@@ -59,7 +61,7 @@ export async function renderBody(root             )                {
     sparkline(weights.filter((w) => daysBetween(w.date, t) <= 120)),
     h('p', { class: 'note' }, 'Use a consistent time and conditions. A recent average is only as representative as the readings you log.')),
     h('p', { class: 'note' }, now7 == null ? 'No weigh-in in the last seven days. Log a current reading to calculate a recent average.' : ratePerWeek == null ? 'A rate needs readings in both the current seven-day window and the comparison window four weeks ago.' : 'The rate compares two seven-day windows four weeks apart. Sparse readings can make it noisy.'),
-    tapeForm(all, root),
+    await tapeForm(all, root),
     h('h2', { class: 'section-title' }, 'Recent weigh-ins'),
     h('ul', { class: 'plain-list' }, weights.slice(-14).reverse().map((w) => h('li', null, h('span', null, shortDate(w.date)), h('span', { class: 'mono' }, `${w.lb} lb`))))),
   );
@@ -92,14 +94,15 @@ function sparkline(points                                     )              {
     h('figcaption', { class: 'muted' }, `Dots are weigh-ins, short lines connect local averages only when readings are within seven days. Gaps are left open. The dashed line is your ${goalLb} lb goal.`));
 }
 
-function tapeForm(all                  , root             )              {
-  const fields = [['waist', 'Waist'], ['chest', 'Chest'], ['shoulders', 'Shoulders'], ['hips', 'Hips'], ['leftArm', 'Left arm'], ['rightArm', 'Right arm'], ['leftCalf', 'Left calf'], ['rightCalf', 'Right calf']]         ;
-  const recent = [...all].reverse();
-  const last = recent.find((m) => fields.some(([k]) => m[k] != null));
+async function tapeForm(all                  , root             )                       {
+  const fields = TAPE_FIELDS;
+  const settings = await getAll              ('settings'), readings = tapeReadings(all, settings);
+  const last = [...all].reverse().find((m) => fields.some(([k]) => m[k] != null));
   const inputs = fields.map(([k, label]) => {
-    const previous = recent.find((m) => m[k] != null);
-    return { key: k, label, input: h('input', { type: 'text', inputmode: 'decimal', placeholder: previous?.[k] != null ? String(previous[k]) : 'in', 'aria-label': `${label} in inches`, ...(k === 'hips' ? { 'aria-describedby': 'hips-placement' } : {}), class: 'num-input' }) };
+    const previous = readings.find((m) => m.field === k && m.inches != null && m.method !== 'unknown');
+    return { key: k, label, input: h('input', { type: 'text', inputmode: 'decimal', placeholder: previous?.inches != null ? String(Math.round(previous.inches * 10) / 10) : 'in', 'aria-label': `${label} in inches`, ...(k === 'hips' ? { 'aria-describedby': 'hips-placement' } : {}), class: 'num-input' }) };
   });
+  const history = await tapeHistory(all, () => void renderBody(root), () => inputs.some(({ input }) => !!input.value.trim()));
   return h('details', { class: 'card tape' },
     h('summary', null, 'Tape measurements (optional)', last ? h('span', { class: 'muted' }, `last ${shortDate(last.date)}`) : null),
     h('form', { onsubmit: async (e       ) => {
@@ -116,6 +119,7 @@ function tapeForm(all                  , root             )              {
       if (!Object.keys(changes).length) return toast('Enter at least one measurement.');
       const existing = await get                ('measurements', id);
       if (existing?.deleted) return toast('Today’s measurement record was deleted. It has not been changed.');
+      if (existing && tapeReview(existing, await getAll              ('settings')).unit !== 'in') return toast('Today’s record has a different or unconfirmed unit. Review its unit before adding inch measurements.');
       if (existing) await update                ('measurements', id, changes);
       else await save                ('measurements', { id, date: d, bodyWeight: null, waist: null, chest: null, shoulders: null, hips: null, leftArm: null, rightArm: null, leftCalf: null, rightCalf: null, source: 'app', ...changes });
       syncSoon();
@@ -125,8 +129,8 @@ function tapeForm(all                  , root             )              {
       h('button', { type: 'button', class: 'btn ghost', 'aria-haspopup': 'dialog', onclick: () => openMeasurementGuide('hips') }, icon('body'), 'Measurement guide'),
       h('p', { class: 'note' }, 'Enter only what you measured today. Gray numbers are previous readings, not new entries. Blank fields keep readings already saved today.'),
       h('div', { class: 'tape-grid' }, inputs.map(({ key, label, input }) => h('label', null, h('span', null, label), input, key === 'hips' ? h('span', { class: 'note', id: 'hips-placement' }, 'Fullest part of buttocks, feet together. Keep the tape level.') : null))),
-      h('p', { class: 'note' }, 'Inches. Measure at the same spot each time, with the tape snug but not pressing into your skin.'),
-      h('button', { class: 'btn', type: 'submit' }, 'Save measurements')));
+      h('p', { class: 'note' }, 'All new entries are in inches. Relaxed and flexed arms are separate measurements. Gray values only use matching units and positions.'),
+      h('button', { class: 'btn', type: 'submit' }, 'Save measurements')), history);
 }
 
 function editGoal(root             )       {
