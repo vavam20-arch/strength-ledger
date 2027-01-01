@@ -536,7 +536,7 @@ html [hidden] { display: none; }
 .tape summary::after, .more-fields summary::after, .program-detail summary::after { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--color-text-muted); border-bottom: 2px solid var(--color-text-muted); transform: translateY(-2px) rotate(45deg); transition: transform var(--duration-fast); margin-left: auto; }
 .tape[open] summary::after, .more-fields[open] summary::after, .program-detail[open] summary::after { transform: translateY(2px) rotate(-135deg); }
 .tape-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); margin: var(--space-2) 0; }
-.tape-grid label { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 600; }
+.tape-grid label { align-content: start; display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 600; }
 .tape-grid .num-input { border: 1px solid var(--color-border-input); border-radius: var(--radius-control); font-size: var(--text-lg); background: var(--color-surface); }
 
 /* ============ Cardio ============ */
@@ -947,7 +947,7 @@ button.link { border: 0; background: transparent; padding: var(--space-2) 0; min
 .measurement-key { display: inline-grid; place-items: center; flex: 0 0 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--site-color); color: var(--color-measure-number); font-size: var(--text-xs); font-weight: 700; }
 .measurement-explanation { border-top: 2px solid var(--color-rule-strong); padding-top: var(--space-3); display: grid; gap: var(--space-2); }
 @media (min-width: 48rem) {
-  .sheet.measurement-guide-sheet { max-width: 52rem; }
+  .sheet.measurement-guide-sheet { width: min(52rem, calc(100vw - 2 * var(--gutter))); max-width: 52rem; }
   .measurement-guide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-5); align-items: start; }
   .measurement-model { height: 420px; }
 }
