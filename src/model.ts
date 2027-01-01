@@ -96,6 +96,8 @@ export interface Measurement {
   waist: number | null;
   chest: number | null;
   shoulders: number | null;
+  /** Optional for compatibility with existing records, in inches. */
+  hips?: number | null;
   leftArm: number | null;
   rightArm: number | null;
   leftCalf: number | null;

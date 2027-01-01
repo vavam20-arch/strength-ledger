@@ -733,6 +733,63 @@ test('five tabs keep Train focused and Recovery reachable on a narrow phone', as
   } finally { await ctx.close(); }
 });
 
+test('hip measurements persist offline and partial saves preserve other tape readings', async () => {
+  const [ctx, page] = await newDevice('phone');
+  try {
+    await page.goto(server.url + '/#body'); await page.getByRole('button', { name: 'Body', exact: true }).click();
+    // These are synthetic test measurements, not the owner's readings.
+    await page.locator('.tape > summary').click();
+    await page.getByLabel('Waist in inches', { exact: true }).fill('32.1');
+    await page.getByLabel('Chest in inches', { exact: true }).fill('41.6');
+    await page.getByRole('button', { name: 'Measurement guide', exact: true }).click();
+    const guide = page.getByRole('dialog', { name: 'Body measurement guide' });
+    await guide.locator('canvas[data-site=hips]').waitFor();
+    assert.equal(await countIn(page, 'measurements'), 0, 'opening the guide is read-only');
+    await guide.getByRole('button', { name: 'Back', exact: true }).click();
+    await guide.locator('canvas[data-angle="180"]').waitFor();
+    await guide.locator('.measurement-site[data-site=waist]').click();
+    await guide.getByText('1. Waist', { exact: true }).waitFor();
+    assert.match(await guide.locator('.measurement-explanation').textContent() ?? '', /lowest rib.*hip bone/);
+    assert.ok(await noSideScroll(page));
+    await guide.getByRole('button', { name: 'Done', exact: true }).click();
+    await guide.waitFor({ state: 'hidden' });
+    assert.equal(await page.getByLabel('Waist in inches', { exact: true }).inputValue(), '32.1', 'draft survives the guide');
+    await page.getByRole('button', { name: 'Save measurements', exact: true }).click();
+    await page.getByText('Measurements saved.', { exact: true }).waitFor();
+    await page.locator('.tape:not([open])').waitFor(); await page.locator('.tape > summary').click();
+    assert.equal(await page.getByLabel('Hips in inches', { exact: true }).inputValue(), '');
+    await page.getByLabel('Hips in inches', { exact: true }).fill('39,7');
+    await page.getByRole('button', { name: 'Save measurements', exact: true }).click();
+    await page.locator('.tape:not([open])').waitFor(); await page.locator('.tape > summary').click();
+    const records = await allIn<{ id: string; waist: number; chest: number; hips: number }>(page, 'measurements');
+    const record = records.find((m) => m.id === 'tape-2026-11-02')!;
+    assert.deepEqual([record.waist, record.chest, record.hips], [32.1, 41.6, 39.7]);
+    await page.getByLabel('Waist in inches', { exact: true }).fill('32.3');
+    await page.getByRole('button', { name: 'Save measurements', exact: true }).click();
+    await page.locator('.tape:not([open])').waitFor();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await ctx.setOffline(true); await page.reload();
+    await page.getByRole('button', { name: 'Body', exact: true }).click(); await page.locator('.tape > summary').click();
+    assert.equal(await page.getByLabel('Hips in inches', { exact: true }).getAttribute('placeholder'), '39.7');
+    assert.equal(await page.getByLabel('Waist in inches', { exact: true }).getAttribute('placeholder'), '32.3');
+    assert.equal(await page.getByLabel('Chest in inches', { exact: true }).getAttribute('placeholder'), '41.6');
+    assert.ok(await noSideScroll(page)); await shot(page, 'hips-measurements');
+    await page.getByRole('button', { name: 'Measurement guide', exact: true }).click();
+    const offlineGuide = page.getByRole('dialog', { name: 'Body measurement guide' });
+    await offlineGuide.locator('canvas[data-site=hips]').waitFor();
+    await offlineGuide.getByRole('button', { name: 'Front', exact: true }).click();
+    await offlineGuide.locator('canvas[data-angle="0"]').waitFor();
+    await offlineGuide.getByLabel('Rotate body model').focus();
+    await page.keyboard.press('ArrowRight'); await offlineGuide.locator('canvas[data-angle="1"]').waitFor();
+    assert.equal(await offlineGuide.locator('.measurement-site').count(), 6);
+    await offlineGuide.getByRole('button', { name: 'Done', exact: true }).click(); await offlineGuide.waitFor({ state: 'hidden' });
+    await page.getByLabel('Hips in inches', { exact: true }).fill('-1');
+    await page.getByRole('button', { name: 'Save measurements', exact: true }).click();
+    await page.getByText('Hips: enter a positive measurement in inches.', { exact: true }).waitFor();
+    const after = await allIn<{ hips: number }>(page, 'measurements'); assert.equal(after[0]!.hips, 39.7);
+  } finally { await ctx.close(); }
+});
+
 test('no errors in the browser console', () => {
   assert.deepEqual(errors, []);
 });
