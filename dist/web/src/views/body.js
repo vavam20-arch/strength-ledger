@@ -1,7 +1,7 @@
 // Body tab: morning weigh-ins with a 7-day average, progress toward the goal, optional tape measurements.
 
 import { fill, h, icon, sheet, toast } from '../ui.js';
-import { measurements, save,                     } from '../store.js';
+import { measurements, save, update,                     } from '../store.js';
 import { addDays, daysBetween, shortDate, today } from '../dates.js';
 import { syncSoon } from '../sync-client.js';
 import { get } from '../db.js';
@@ -92,28 +92,38 @@ function sparkline(points                                     )              {
 }
 
 function tapeForm(all                  , root             )              {
-  const last = [...all].reverse().find((m) => m.waist != null || m.chest != null);
-  const fields                                        = [['waist', 'Waist'], ['chest', 'Chest'], ['shoulders', 'Shoulders'], ['leftArm', 'Left arm'], ['rightArm', 'Right arm'], ['leftCalf', 'Left calf'], ['rightCalf', 'Right calf']];
-  const inputs = fields.map(([k, label]) => [k, h('input', { type: 'text', inputmode: 'decimal', placeholder: last?.[k] != null ? String(last[k]) : 'in', 'aria-label': `${label} in inches`, class: 'num-input' })]         );
+  const fields = [['waist', 'Waist'], ['chest', 'Chest'], ['shoulders', 'Shoulders'], ['hips', 'Hips'], ['leftArm', 'Left arm'], ['rightArm', 'Right arm'], ['leftCalf', 'Left calf'], ['rightCalf', 'Right calf']]         ;
+  const recent = [...all].reverse();
+  const last = recent.find((m) => fields.some(([k]) => m[k] != null));
+  const inputs = fields.map(([k, label]) => {
+    const previous = recent.find((m) => m[k] != null);
+    return { key: k, label, input: h('input', { type: 'text', inputmode: 'decimal', placeholder: previous?.[k] != null ? String(previous[k]) : 'in', 'aria-label': `${label} in inches`, ...(k === 'hips' ? { 'aria-describedby': 'hips-placement' } : {}), class: 'num-input' }) };
+  });
   return h('details', { class: 'card tape' },
     h('summary', null, 'Tape measurements (optional)', last ? h('span', { class: 'muted' }, `last ${shortDate(last.date)}`) : null),
     h('form', { onsubmit: async (e       ) => {
       e.preventDefault();
-      const d = today();
-      const rec                          = { id: `tape-${d}`, date: d, bodyWeight: null, source: 'app' };
-      let any = false;
-      for (const [k, el] of inputs) {
-        const v = Number((el                    ).value.replace(',', '.'));
-        rec[k] = (el                    ).value && Number.isFinite(v) ? ((any = true), v) : null;
+      const d = today(), id = `tape-${d}`;
+      const changes                          = {};
+      for (const { key, label, input } of inputs) {
+        const text = input.value.trim();
+        if (!text) continue;
+        const value = Number(text.replace(',', '.'));
+        if (!Number.isFinite(value) || value <= 0) return toast(`${label}: enter a positive measurement in inches.`);
+        changes[key] = value;
       }
-      if (!any) return toast('Enter at least one measurement.');
-      await save                ('measurements', rec                             );
+      if (!Object.keys(changes).length) return toast('Enter at least one measurement.');
+      const existing = await get                ('measurements', id);
+      if (existing?.deleted) return toast('Today’s measurement record was deleted. It has not been changed.');
+      if (existing) await update                ('measurements', id, changes);
+      else await save                ('measurements', { id, date: d, bodyWeight: null, waist: null, chest: null, shoulders: null, hips: null, leftArm: null, rightArm: null, leftCalf: null, rightCalf: null, source: 'app', ...changes });
       syncSoon();
       toast('Measurements saved.');
       void renderBody(root);
     } },
-      h('div', { class: 'tape-grid' }, inputs.map(([k, el]) => h('label', null, h('span', null, fields.find((f) => f[0] === k) [1]), el))),
-      h('p', { class: 'note' }, 'Inches. Measure at the same spot each time.'),
+      h('p', { class: 'note' }, 'Enter only what you measured today. Gray numbers are previous readings, not new entries. Blank fields keep readings already saved today.'),
+      h('div', { class: 'tape-grid' }, inputs.map(({ key, label, input }) => h('label', null, h('span', null, label), input, key === 'hips' ? h('span', { class: 'note', id: 'hips-placement' }, 'Fullest part of buttocks, feet together. Keep the tape level.') : null))),
+      h('p', { class: 'note' }, 'Inches. Measure at the same spot each time, with the tape snug but not pressing into your skin.'),
       h('button', { class: 'btn', type: 'submit' }, 'Save measurements')));
 }
 
