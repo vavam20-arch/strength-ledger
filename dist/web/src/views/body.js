@@ -8,6 +8,7 @@ import { get } from '../db.js';
 
 import { cardioProgress } from './cardio.js';
 import { strengthSection } from './strength.js';
+import { openMeasurementGuide } from './measurement-guide.js';
 
 let goalLb = 205;
 let activeTab                                 = 'strength';
@@ -121,6 +122,7 @@ function tapeForm(all                  , root             )              {
       toast('Measurements saved.');
       void renderBody(root);
     } },
+      h('button', { type: 'button', class: 'btn ghost', 'aria-haspopup': 'dialog', onclick: () => openMeasurementGuide('hips') }, icon('body'), 'Measurement guide'),
       h('p', { class: 'note' }, 'Enter only what you measured today. Gray numbers are previous readings, not new entries. Blank fields keep readings already saved today.'),
       h('div', { class: 'tape-grid' }, inputs.map(({ key, label, input }) => h('label', null, h('span', null, label), input, key === 'hips' ? h('span', { class: 'note', id: 'hips-placement' }, 'Fullest part of buttocks, feet together. Keep the tape level.') : null))),
       h('p', { class: 'note' }, 'Inches. Measure at the same spot each time, with the tape snug but not pressing into your skin.'),

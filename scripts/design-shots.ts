@@ -62,6 +62,10 @@ try {
       await p.goto(srv.url + '/#body'); await p.getByRole('button', { name: 'Strength', exact: true }).click(); await p.locator('.group-card').first().waitFor(); await shot('strength');
       await p.getByRole('button', { name: 'Body', exact: true }).click(); await p.locator('.body-content').waitFor(); await shot('body');
       await p.locator('.tape > summary').click(); await p.locator('.tape').scrollIntoViewIfNeeded(); await shot('tape');
+      await p.getByRole('button', { name: 'Measurement guide', exact: true }).click();
+      const guide = p.getByRole('dialog', { name: 'Body measurement guide' }); await guide.locator('canvas[data-site=hips]').waitFor(); await shot('measurement-guide');
+      await guide.getByRole('button', { name: 'Back', exact: true }).click(); await guide.locator('canvas[data-angle="180"]').waitFor(); await shot('measurement-guide-back');
+      await guide.getByRole('button', { name: 'Done', exact: true }).click(); await guide.waitFor({ state: 'hidden' });
       await p.getByRole('button', { name: 'Cardio', exact: true }).click(); await p.locator('.cardio-progress').waitFor(); await shot('cardio');
       await p.goto(srv.url + '/#history'); await p.locator('.calendar').waitFor(); await shot('history');
       await p.goto(srv.url + '/#recap/2026-11-19'); await p.locator('.recap-layout').waitFor(); await p.screenshot({ path: `${out}/${label}-${mode}-recap.png`, fullPage: true });
